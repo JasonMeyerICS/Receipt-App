@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work Receipts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, calm work tool — quick to use one-handed on a phone
+   IDEA: a till receipt — each entry and the capture form are torn thermal-paper slips
+   PICTURE: the capture slip itself, with a large photo box at its top
+   COLOUR and TYPE: stone ground, paper white, black ink, brick accent; Schibsted Grotesk, Plex Mono for amounts
+   LAYOUT: one column on phones; capture slip beside the week's report above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--paper:light-dark(#ffffff,#24211e);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#655f57,#a9a196);--line:light-dark(#d9d4cc,#3b3631);--soft:light-dark(#f3f0eb,#1d1a17);--acc:#c8371e;--accH:#a92c16;--ok:light-dark(#1f6b3a,#7fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 60px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px;margin-bottom:20px}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.15;margin:0}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);margin:4px 0 0}
+.grid{display:grid;gap:28px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,410px) minmax(0,1fr)}}
+.slip{position:relative;background:var(--paper);padding:22px 20px 26px;margin-bottom:12px;box-shadow:0 1px 0 var(--line)}
+.slip::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;background:conic-gradient(from -45deg at 50% 100%,var(--paper) 90deg,transparent 0) 0 0/18px 9px repeat-x}
+.photo{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--line);background:var(--soft);cursor:pointer;overflow:hidden;color:var(--mute);text-align:center;font-weight:600}
+.photo:hover,.photo:focus-within{border-color:var(--acc)}
+.photo img{width:100%;height:100%;object-fit:contain;background:#000}
+.photo svg{width:56px;height:56px;margin:0 auto 8px;display:block}
+.photo input{position:absolute;opacity:0;width:1px;height:1px}
+label.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px!important}
+input[type=text],input[type=number],input[type=date],input[type=email],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:46px}
+input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,.photo:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.amtrow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
+.amt{position:relative}.amt span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute)}
+.amt input{padding-left:26px;font-family:"IBM Plex Mono",monospace;font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.btn{font:inherit;font-weight:700;border:0;border-radius:6px;padding:12px 18px;min-height:46px;cursor:pointer;background:var(--acc);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover{background:var(--accH)}.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.ghost:hover{background:var(--soft)}
+.btn.wide{width:100%;margin-top:20px;font-size:17px}
+.msg{min-height:22px;font-size:14px;margin:10px 0 0;color:var(--acc)}.msg.ok{color:var(--ok)}
+.panel{background:var(--paper);padding:20px;box-shadow:0 1px 0 var(--line)}
+.weeknav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.weeknav .btn{padding:8px 14px}
+.weeknav h2{flex:1 1 200px}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);border-bottom:1px dashed var(--line);padding:12px 0;margin-top:16px}
+.total b{font-size:28px}
+.byproj{margin:10px 0 0;padding:0;list-style:none}
+.byproj li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.list{list-style:none;margin:18px 0 0;padding:0}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.thumb{width:56px;height:56px;object-fit:cover;background:var(--soft);border:1px solid var(--line);display:block}
+.row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .m{font-size:13px;color:var(--mute)}
+.row .r{text-align:right}
+.row .acts{display:flex;gap:4px;justify-content:flex-end;margin-top:2px}
+.link{font:inherit;font-size:13px;background:none;border:0;color:var(--mute);text-decoration:underline;padding:6px 4px;min-height:32px;cursor:pointer}
+.link.danger{color:var(--acc)}
+.empty{color:var(--mute);padding:28px 0;text-align:center}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.banner{display:none;background:var(--ink);color:var(--paper);padding:14px 18px;margin-bottom:20px;align-items:center;gap:12px 18px;flex-wrap:wrap}
+.banner.on{display:flex}.banner p{margin:0;flex:1 1 260px}
+.banner .btn{background:var(--acc)}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+.set{display:grid;gap:0 16px}@media(min-width:640px){.set{grid-template-columns:1fr 1fr}}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin-bottom:22px}
+.tabs a{padding:10px 18px;min-height:44px;font-weight:700;color:var(--mute);text-decoration:none;border-radius:6px 6px 0 0;display:inline-flex;align-items:center;gap:8px}
+.tabs a[aria-current=page]{background:var(--ink);color:var(--paper)}
+.badge{background:var(--acc);color:#fff;border-radius:999px;font-size:12px;padding:1px 8px;line-height:1.5}
+.sums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0}
+.sums div{background:var(--soft);padding:14px;display:grid;gap:2px}
+.sums span{font-size:14px;color:var(--mute)}.sums b{font-size:clamp(22px,4vw,30px)}.sums small{font-size:13px;color:var(--mute)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.hist{list-style:none;margin:14px 0 0;padding:0}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.hist .wk{font-weight:700;font-size:17px}
+.hist .m{font-size:13px;color:var(--mute)}
+.hist .amt2{text-align:right;font-size:18px}
+.hist .projs{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.hist .bar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.hist .check{margin:0;font-size:15px;align-items:center}
+.hist li.paid .wk::after{content:" ✓ Reimbursed";color:var(--ok);font-size:13px;font-weight:600}
+.on-device #autoWrap{display:none}
+.check{display:flex;gap:12px;align-items:flex-start;margin:18px 0 0;cursor:pointer;font-size:15px}
+.check input{width:24px;height:24px;margin:1px 0 0;flex:none;accent-color:var(--acc)}
+.check small{color:var(--mute);font-size:13px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.status{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.slip,.panel{padding:18px 14px 22px}.row{grid-template-columns:48px minmax(0,1fr) auto}.thumb{width:48px;height:48px}}
+@media(prefers-reduced-motion:no-preference){.row.new{animation:in .5s ease}@keyframes in{from{background:color-mix(in srgb,var(--acc) 18%,transparent)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Work receipts</h1>
+      <p class="sub">Snap it, tag the project, send the week to your manager.</p>
+    </div>
+    <div class="status" id="status">Connecting…</div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#receipts" id="tabMain" aria-current="page">Receipts</a>
+    <a href="#history" id="tabHist">History <span class="badge" id="histBadge" hidden></span></a>
+  </nav>
+
+  <section id="viewHist" hidden aria-labelledby="histTitle">
+    <div class="panel">
+      <h2 id="histTitle">Reports sent</h2>
+      <div class="sums">
+        <div><span>Waiting for reimbursement</span><b class="num" id="sumWait">$0.00</b><small id="sumWaitN"></small></div>
+        <div><span>Reimbursed</span><b class="num" id="sumPaid">$0.00</b><small id="sumPaidN"></small></div>
+      </div>
+      <div class="filters" role="group" aria-label="Show">
+        <button type="button" class="chip" data-f="all" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-f="wait" aria-pressed="false">Waiting</button>
+        <button type="button" class="chip" data-f="paid" aria-pressed="false">Reimbursed</button>
+      </div>
+      <ul class="hist" id="histList"></ul>
+      <p class="msg" id="histMsg" aria-live="polite"></p>
+      <p class="note">A report is added here each time you download a week's PDF, or when it's emailed automatically. Its totals stay as they were when it was sent.</p>
+    </div>
+  </section>
+
+  <div id="viewMain">
+  <div class="banner" id="banner" role="status">
+    <p id="bannerText"></p>
+    <button class="btn" id="bannerBtn" type="button">Get last week's PDF</button>
+  </div>
+
+  <div class="grid">
+    <form class="slip" id="form" novalidate>
+      <h2 id="formTitle">New receipt</h2>
+      <label class="photo" id="photoBox" style="margin-top:14px">
+        <input type="file" id="photoIn" accept="image/*" capture="environment">
+        <span id="photoPh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M6 15h8l3-5h14l3 5h8v23H6z"/><circle cx="24" cy="26" r="7"/></svg>Take or choose a photo<br><small style="font-weight:400">Tap to open the camera</small></span>
+      </label>
+      <div class="amtrow">
+        <div><label class="f" for="amt">Amount</label><div class="amt"><span>$</span><input type="number" id="amt" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div></div>
+        <div><label class="f" for="date">Date</label><input type="date" id="date"></div>
+      </div>
+      <label class="f" for="desc">What it was for</label>
+      <input type="text" id="desc" maxlength="140" placeholder="e.g. Lunch with client, parking, materials" autocomplete="off">
+      <label class="f" for="proj">Bill to project</label>
+      <input type="text" id="proj" list="projList" maxlength="80" placeholder="Type a project or pick one below" autocomplete="off">
+      <datalist id="projList"></datalist>
+      <div class="chips" id="chips"></div>
+      <p class="hint" id="chipHint">Projects you use are remembered for 30 days.</p>
+      <button class="btn wide" id="saveBtn" type="submit">Save receipt</button>
+      <button class="btn ghost wide" id="cancelBtn" type="button" hidden style="margin-top:10px">Cancel edit</button>
+      <p class="msg" id="formMsg" aria-live="polite"></p>
+    </form>
+
+    <section class="panel" aria-labelledby="weekTitle">
+      <div class="weeknav">
+        <button class="btn ghost" id="prevWk" type="button" aria-label="Previous week">‹</button>
+        <h2 id="weekTitle">This week</h2>
+        <button class="btn ghost" id="nextWk" type="button" aria-label="Next week">›</button>
+      </div>
+      <p class="sub" id="weekRange"></p>
+      <div class="total"><span>Week total</span><b class="num" id="wkTotal">$0.00</b></div>
+      <ul class="byproj" id="byProj"></ul>
+      <ul class="list" id="list"></ul>
+      <div class="actions">
+        <button class="btn" id="pdfBtn" type="button">Download PDF report</button>
+        <a class="btn ghost" id="mailBtn" href="#" target="_blank" rel="noopener">Email manager</a>
+        <button class="btn ghost" id="copyBtn" type="button">Copy email text</button>
+      </div>
+      <p class="msg" id="repMsg" aria-live="polite"></p>
+      <p class="note" id="mailNote"></p>
+
+      <details id="settingsBox">
+        <summary>Report settings</summary>
+        <div class="set">
+          <div><label class="f" for="sName">Your name (on the PDF)</label><input type="text" id="sName" maxlength="80" autocomplete="name"></div>
+          <div><label class="f" for="sMail">Manager's email</label><input type="email" id="sMail" maxlength="120" autocomplete="off"></div>
+        </div>
+        <label class="f" for="sPhotos">Receipt photos in the PDF</label>
+        <select id="sPhotos">
+          <option value="4">4 per page (quarter page each)</option>
+          <option value="1">1 per page, full size</option>
+          <option value="0">Don't include photos</option>
+        </select>
+        <label class="check" for="sAuto" id="autoWrap">
+          <input type="checkbox" id="sAuto">
+          <span><b>Email my manager automatically on Monday mornings</b><br>
+          <small id="autoNote">Last week's PDF is sent to your manager around 7 AM Pacific every Monday.</small></span>
+        </label>
+        <button class="btn ghost" id="sSave" type="button" style="margin-top:14px">Save settings</button>
+        <p class="msg" id="sMsg" aria-live="polite"></p>
+      </details>
+    </section>
+  </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+const money = n => fmt.format(Number(n) || 0);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const wkStart = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const short = d => d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+const long = d => d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+const KEEP = 30 * 864e5;
+/* ISO week number (weeks start Monday; week 1 holds the year's first Thursday) */
+const isoWeek = d => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = t.getFullYear(); const w1 = new Date(y, 0, 4); return {week: 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7), year: y}; };
+const weekName = ws => { const {week, year} = isoWeek(ws); return `Week ${week}, ${year}`; };
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'project';
+
+let db = null, assets = null, dl = null;
+let receipts = [], projects = [], settings = {}, reports = [], histFilter = 'all';
+let editId = null, photo = null, saving = false, pruned = false, lastAdded = null;
+let viewWeek = wkStart(new Date());
+const localPhotos = {};
+
+const status = t => { $('#status').textContent = t; };
+const formMsg = (t, ok) => { const m = $('#formMsg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); };
+const repMsg = (t, ok) => { const m = $('#repMsg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); };
+let local = null, onDevice = false;
+const photoUrls = {};
+const imgSrc = r => {
+  if (!r.photoId) return localPhotos[r.id] || '';
+  if (String(r.photoId).startsWith('local-')) {
+    if (!(r.photoId in photoUrls) && local) {
+      photoUrls[r.photoId] = '';
+      local.photo(r.photoId).then(b => { if (b) { photoUrls[r.photoId] = URL.createObjectURL(b); render(); } }).catch(() => {});
+    }
+    return photoUrls[r.photoId] || '';
+  }
+  return '/_blob/' + encodeURIComponent(r.photoId);
+};
+const photoBlob = async r => {
+  if (r.photoId && String(r.photoId).startsWith('local-') && local) return await local.photo(r.photoId) || null;
+  const src = imgSrc(r); if (!src) return null;
+  const res = await fetch(src); return res.ok ? await res.blob() : null;
+};
+const recentProjects = () => projects.filter(p => Date.now() - (p.lastUsed || 0) < KEEP).sort((a, b) => b.lastUsed - a.lastUsed);
+const weekList = ws => { const a = ymd(ws), b = ymd(addDays(ws, 6)); return receipts.filter(r => r.date >= a && r.date <= b); };
+
+/* ---------- form ---------- */
+function resetForm() {
+  editId = null; photo = null;
+  $('#form').reset();
+  $('#date').value = ymd(new Date());
+  $('#formTitle').textContent = 'New receipt';
+  $('#saveBtn').textContent = 'Save receipt';
+  $('#cancelBtn').hidden = true;
+  showPhoto('');
+  const last = recentProjects()[0];
+  if (last) $('#proj').value = last.name;
+  renderChips();
+}
+function showPhoto(src) {
+  const box = $('#photoBox'), ph = $('#photoPh');
+  const old = box.querySelector('img'); if (old) old.remove();
+  if (src) { const i = new Image(); i.src = src; i.alt = 'Receipt photo'; box.appendChild(i); ph.hidden = true; }
+  else ph.hidden = false;
+}
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+    return {blob, w, h, url: URL.createObjectURL(blob)};
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#photoIn').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  formMsg('Preparing photo…', true);
+  try { photo = await shrink(f); showPhoto(photo.url); formMsg(''); }
+  catch { photo = null; formMsg("That photo couldn't be read. Try a JPEG or PNG."); }
+});
+function renderChips() {
+  const rec = recentProjects(), cur = $('#proj').value.trim().toLowerCase();
+  $('#chips').innerHTML = rec.slice(0, 12).map(p =>
+    `<button type="button" class="chip" data-p="${esc(p.name)}" aria-pressed="${p.name.toLowerCase() === cur}">${esc(p.name)}</button>`).join('');
+  $('#projList').innerHTML = rec.map(p => `<option value="${esc(p.name)}"></option>`).join('');
+  $('#chipHint').textContent = rec.length ? 'Recent projects (kept 30 days after last use).' : 'Projects you use are remembered for 30 days.';
+}
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('#proj').value = b.dataset.p; renderChips();
+});
+$('#proj').addEventListener('input', renderChips);
+$('#cancelBtn').addEventListener('click', () => { resetForm(); formMsg(''); });
+
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault(); if (saving) return;
+  const amount = Math.round(parseFloat($('#amt').value) * 100) / 100;
+  const desc = $('#desc').value.trim(), project = $('#proj').value.trim(), date = $('#date').value;
+  if (!(amount > 0)) return formMsg('Enter the amount.');
+  if (!date) return formMsg('Pick the date on the receipt.');
+  if (!desc) return formMsg('Say what it was for.');
+  if (!project) return formMsg('Choose a project to bill it to.');
+  saving = true; $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Saving…';
+  try {
+    const old = editId ? receipts.find(r => r.id === editId) : null;
+    const id = editId || ('r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+    let photoId = old ? old.photoId || null : null, photoW = old ? old.photoW || 0 : 0, photoH = old ? old.photoH || 0 : 0;
+    if (photo) {
+      if (assets) {
+        const a = await assets.upload(photo.blob);
+        if (old && old.photoId) assets.delete(old.photoId).catch(() => {});
+        photoId = a.id;
+      } else localPhotos[id] = photo.url;
+      photoW = photo.w; photoH = photo.h;
+    }
+    const rec = {amount, desc, project, date, photoId, photoW, photoH, createdAt: old ? old.createdAt : Date.now(), updatedAt: Date.now()};
+    const proj = {name: project, lastUsed: Date.now()};
+    if (db) {
+      await db.collection('receipts').doc(id).set(rec);
+      await db.doc('projects/' + slug(project)).set(proj);
+    } else {
+      receipts = receipts.filter(r => r.id !== id).concat([{id, ...rec}]).sort((a, b) => b.date.localeCompare(a.date));
+      projects = projects.filter(p => p.id !== slug(project)).concat([{id: slug(project), ...proj}]);
+      render();
+    }
+    lastAdded = id;
+    viewWeek = wkStart(parse(date));
+    const wasEdit = !!editId;
+    resetForm(); $('#proj').value = project; renderChips();
+    formMsg(wasEdit ? 'Receipt updated.' : `Saved ${money(amount)} to ${project}.`, true);
+    render();
+  } catch (err) {
+    formMsg(err && err.code === 'quota_exceeded' ? 'Storage is full — delete some old receipts first.' : "Couldn't save. Check your connection and try again.");
+  } finally { saving = false; $('#saveBtn').disabled = false; if (!editId) $('#saveBtn').textContent = 'Save receipt'; }
+});
+
+/* ---------- list ---------- */
+function startEdit(id) {
+  const r = receipts.find(x => x.id === id); if (!r) return;
+  editId = id; photo = null;
+  $('#amt').value = r.amount; $('#date').value = r.date; $('#desc').value = r.desc; $('#proj').value = r.project;
+  showPhoto(imgSrc(r));
+  $('#formTitle').textContent = 'Edit receipt';
+  $('#saveBtn').textContent = 'Save changes';
+  $('#cancelBtn').hidden = false;
+  renderChips(); formMsg('');
+  $('#form').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+let armed = null, armTimer = 0;
+async function del(id, btn) {
+  if (armed !== id) {
+    armed = id; btn.textContent = 'Tap again to delete';
+    clearTimeout(armTimer); armTimer = setTimeout(() => { armed = null; render(); }, 3500);
+    return;
+  }
+  armed = null; clearTimeout(armTimer);
+  const r = receipts.find(x => x.id === id);
+  try {
+    if (db) await db.collection('receipts').doc(id).delete();
+    else { receipts = receipts.filter(x => x.id !== id); render(); }
+    if (r && r.photoId && assets) assets.delete(r.photoId).catch(() => {});
+    if (editId === id) resetForm();
+    repMsg('Receipt deleted.', true);
+  } catch { repMsg("Couldn't delete that receipt. Try again."); }
+}
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'edit') startEdit(b.dataset.id); else del(b.dataset.id, b);
+});
+
+function render() {
+  const ws = viewWeek, we = addDays(ws, 6), cur = wkStart(new Date());
+  const list = weekList(ws).slice().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const diff = Math.round((cur - ws) / (7 * 864e5));
+  $('#weekTitle').textContent = weekName(ws) + (diff === 0 ? ' · this week' : diff === 1 ? ' · last week' : '');
+  $('#weekRange').textContent = `Mon ${short(ws)} – Sun ${short(we)}, ${we.getFullYear()} · ${list.length} receipt${list.length === 1 ? '' : 's'}`;
+  $('#nextWk').disabled = ws >= cur;
+  const total = list.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  $('#wkTotal').textContent = money(total);
+  const by = {}; list.forEach(r => { by[r.project] = (by[r.project] || 0) + (Number(r.amount) || 0); });
+  $('#byProj').innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([p, v]) =>
+    `<li><span>${esc(p)}</span><span class="num">${esc(money(v))}</span></li>`).join('');
+  $('#list').innerHTML = list.length ? list.map(r => {
+    const src = imgSrc(r);
+    return `<li class="row${r.id === lastAdded ? ' new' : ''}">
+      ${src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy">` : '<span class="thumb" aria-hidden="true"></span>'}
+      <div><div class="t">${esc(r.desc)}</div><div class="m">${esc(r.project)} · ${esc(short(parse(r.date)))}${src ? '' : ' · no photo'}</div></div>
+      <div class="r"><div class="num">${esc(money(r.amount))}</div>
+        <div class="acts"><button class="link" type="button" data-act="edit" data-id="${esc(r.id)}">Edit</button>
+        <button class="link danger" type="button" data-act="del" data-id="${esc(r.id)}">Delete</button></div></div>
+    </li>`; }).join('') : '<li class="empty">No receipts this week yet.</li>';
+  lastAdded = null;
+  $('#pdfBtn').disabled = !list.length;
+  renderMail(ws, list, total);
+  renderBanner();
+}
+$('#prevWk').addEventListener('click', () => { viewWeek = addDays(viewWeek, -7); repMsg(''); render(); });
+$('#nextWk').addEventListener('click', () => { viewWeek = addDays(viewWeek, 7); repMsg(''); render(); });
+
+/* ---------- email + banner ---------- */
+function mailText(ws, list, total) {
+  const we = addDays(ws, 6);
+  const subject = `Expense receipts – ${weekName(ws)} (${short(ws)}–${short(we)})`;
+  const by = {}; list.forEach(r => { by[r.project] = (by[r.project] || 0) + Number(r.amount || 0); });
+  const lines = Object.entries(by).map(([p, v]) => `  • ${p}: ${money(v)}`).join('\n');
+  const body = `Hi,\n\nAttached is my expense report for ${weekName(ws)}, the week of ${long(ws)} to ${long(we)}.\n\n${list.length} receipt${list.length === 1 ? '' : 's'}, total ${money(total)}:\n${lines}\n\nThanks,\n${settings.name || ''}`;
+  return {subject, body};
+}
+function renderMail(ws, list, total) {
+  const to = (settings.managerEmail || '').trim();
+  const {subject, body} = mailText(ws, list, total);
+  const a = $('#mailBtn');
+  a.href = 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  $('#mailNote').textContent = to && settings.autoEmail
+    ? `Automatic Monday email is on — last week's report goes to ${to} each Monday morning. You can still send any week by hand.`
+    : to
+    ? `Emails go to ${to}. Download the PDF first, then attach it to the email.`
+    : "Add your manager's email under Report settings. Download the PDF first, then attach it to the email.";
+}
+$('#copyBtn').addEventListener('click', async () => {
+  const list = weekList(viewWeek), total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const {subject, body} = mailText(viewWeek, list, total);
+  try { await navigator.clipboard.writeText(`To: ${settings.managerEmail || ''}\nSubject: ${subject}\n\n${body}`); repMsg('Email text copied.', true); }
+  catch { repMsg("Couldn't copy here — use Email manager instead."); }
+});
+function renderBanner() {
+  const prev = addDays(wkStart(new Date()), -7), n = weekList(prev).length, b = $('#banner');
+  const show = n > 0 && settings.lastReportWeek !== ymd(prev);
+  b.classList.toggle('on', show);
+  if (show) $('#bannerText').textContent = `New week — the ${weekName(prev)} report (${short(prev)}–${short(addDays(prev, 6))}, ${n} receipt${n === 1 ? '' : 's'}) is ready to send.`;
+}
+$('#bannerBtn').addEventListener('click', () => {
+  viewWeek = addDays(wkStart(new Date()), -7); render();
+  $('#pdfBtn').scrollIntoView({behavior: 'smooth', block: 'center'});
+  makePdf();
+});
+
+/* ---------- PDF ---------- */
+async function toDataUrl(blob) {
+  return await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = bad; fr.readAsDataURL(blob); });
+}
+async function makePdf() {
+  const ws = viewWeek, we = addDays(ws, 6);
+  const by = {}; weekList(ws).forEach(r => { by[r.project] = (by[r.project] || 0) + Number(r.amount || 0); });
+  const order = Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b));
+  /* receipts grouped by project (largest project first), oldest first within each */
+  const list = weekList(ws).slice().sort((a, b) => order.indexOf(a.project) - order.indexOf(b.project) || a.date.localeCompare(b.date));
+  if (!list.length) return;
+  const {week, year} = isoWeek(ws), title = `${weekName(ws)} – Expense receipts`;
+  if (!window.jspdf) return repMsg("The PDF tool didn't load. Reload the page and try again.");
+  const btn = $('#pdfBtn'); btn.disabled = true; btn.textContent = 'Building PDF…'; repMsg('');
+  try {
+    const doc = new window.jspdf.jsPDF({unit: 'pt', format: 'letter'});
+    const W = 612, H = 792, M = 50; let y = M;
+    const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
+    const need = h => { if (y + h > H - M) { doc.addPage(); y = M; return true; } return false; };
+    doc.setFillColor(200, 55, 30); doc.rect(0, 0, W, 8, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(20, 18, 16);
+    doc.setProperties({title});
+    doc.text(title, M, y + 10); y += 34;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(90, 85, 78);
+    doc.text(`Week of ${long(ws)} – ${long(we)}`, M, y); y += 16;
+    if (settings.name) { doc.text('Submitted by: ' + settings.name, M, y); y += 16; }
+    doc.text('Generated ' + long(new Date()), M, y); y += 28;
+
+    const rule = (w = 0.5) => { doc.setDrawColor(200, 195, 188); doc.setLineWidth(w); doc.line(M, y, W - M, y); };
+    doc.setTextColor(20, 18, 16); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+    doc.text('Summary by project', M, y); y += 10; rule(1); y += 16;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    order.forEach(p => {
+      need(18); const n = list.filter(r => r.project === p).length;
+      doc.text(doc.splitTextToSize(`${p}  (${n})`, 380)[0], M, y); doc.text(money(by[p]), W - M, y, {align: 'right'}); y += 6; rule(); y += 12;
+    });
+    doc.setFont('helvetica', 'bold'); doc.text('Total', M, y); doc.text(money(total), W - M, y, {align: 'right'}); y += 34;
+
+    need(60);
+    doc.setFontSize(13); doc.text('Receipts by project', M, y); y += 10; rule(1); y += 18;
+    const cols = [M + 12, M + 80];
+    const head = (p, cont) => {
+      doc.setFillColor(238, 235, 230); doc.rect(M, y - 13, W - 2 * M, 20, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(20, 18, 16);
+      doc.text(doc.splitTextToSize(p + (cont ? ' (continued)' : ''), 400)[0], M + 6, y);
+      y += 22; doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+    };
+    order.forEach(p => {
+      const rows = list.filter(r => r.project === p);
+      need(70); head(p, false);
+      rows.forEach(r => {
+        const d = doc.splitTextToSize(r.desc, 330), h = d.length * 13 + 8;
+        if (need(h + 4)) head(p, true);
+        doc.text(short(parse(r.date)), cols[0], y); doc.text(d, cols[1], y);
+        doc.text(money(r.amount), W - M, y, {align: 'right'});
+        y += h - 6; rule(); y += 12;
+      });
+      need(20);
+      doc.setFont('helvetica', 'bold'); doc.text(`Subtotal – ${doc.splitTextToSize(p, 300)[0]}`, cols[1], y);
+      doc.text(money(by[p]), W - M, y, {align: 'right'}); doc.setFont('helvetica', 'normal'); y += 26;
+    });
+    need(24); doc.setDrawColor(20, 18, 16); doc.setLineWidth(1.2); doc.line(M, y - 12, W - M, y - 12);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Week total', M, y + 4); doc.text(money(total), W - M, y + 4, {align: 'right'});
+
+    /* receipt photos: gathered in the same project order, then laid out after the receipt list */
+    const layout = ['0', '1', '4'].includes(String(settings.photoLayout)) ? String(settings.photoLayout) : '4';
+    let missing = 0;
+    const pics = [];
+    if (layout !== '0') {
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (!r.photoId && !localPhotos[r.id]) { missing++; continue; }
+        btn.textContent = `Adding photo ${i + 1} of ${list.length}…`;
+        let data;
+        try { const blob = await photoBlob(r); if (!blob) throw 0; data = await toDataUrl(blob); } catch { missing++; continue; }
+        let iw = r.photoW, ih = r.photoH;
+        if (!iw || !ih) { const im = await new Promise(ok => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ok(null); x.src = data; }); if (!im) { missing++; continue; } iw = im.naturalWidth; ih = im.naturalHeight; }
+        pics.push({r, data, iw, ih, kind: /^data:image\/png/.test(data) ? 'PNG' : 'JPEG'});
+      }
+    }
+    const caption = (r, x, yy, w, big) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(big ? 12 : 9.5); doc.setTextColor(20, 18, 16);
+      doc.text(doc.splitTextToSize(`${r.project} · ${short(parse(r.date))} · ${money(r.amount)}`, w)[0], x, yy);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(big ? 10.5 : 9); doc.setTextColor(90, 85, 78);
+      doc.text(doc.splitTextToSize(r.desc, w)[0], x, yy + (big ? 16 : 12));
+    };
+    const place = (p, x, yy, bw, bh) => {
+      const s = Math.min(bw / p.iw, bh / p.ih), dw = p.iw * s, dh = p.ih * s;
+      doc.addImage(p.data, p.kind, x + (bw - dw) / 2, yy + (bh - dh) / 2, dw, dh);
+    };
+    if (layout === '1') {
+      pics.forEach(p => {
+        doc.addPage(); y = M;
+        caption(p.r, M, y, W - 2 * M, true);
+        place(p, M, y + 30, W - 2 * M, H - 2 * M - 34);
+      });
+    } else if (layout === '4' && pics.length) {
+      const pages = Math.ceil(pics.length / 4), gap = 14;
+      const top = M + 26, cw = (W - 2 * M - gap) / 2, ch = (H - M - 14 - top - gap) / 2;
+      for (let pg = 0; pg < pages; pg++) {
+        doc.addPage();
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(20, 18, 16);
+        doc.text(`Receipt photos – ${weekName(ws)}` + (pages > 1 ? `  (${pg + 1} of ${pages})` : ''), M, M);
+        pics.slice(pg * 4, pg * 4 + 4).forEach((p, k) => {
+          const x = M + (k % 2) * (cw + gap), yy = top + Math.floor(k / 2) * (ch + gap);
+          doc.setDrawColor(210, 205, 198); doc.setLineWidth(0.6); doc.rect(x, yy, cw, ch);
+          caption(p.r, x + 8, yy + 15, cw - 16, false);
+          place(p, x + 8, yy + 32, cw - 16, ch - 40);
+        });
+      }
+    }
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(150, 145, 138); doc.text(`Page ${i} of ${n}`, W - M, H - 24, {align: 'right'}); }
+
+    const blob = doc.output('blob');
+    const filename = `Week ${week} ${year} - Receipts.pdf`;
+    if (!dl) { repMsg('Downloads are not available in this view. Open the app on claude.ai to save the PDF.'); return; }
+    await dl.save({filename, data: blob});
+    logReport(ws, list, total, by, order, 'download').catch(() => repMsg('PDF saved, but it could not be added to History.'));
+    repMsg(`PDF saved${layout === '0' ? ' (no photos, per your settings)' : missing ?` (${missing} receipt${missing === 1 ? '' : 's'} without a photo)` : ''}. Now tap Email manager and attach it.`, true);
+    const prev = ymd(addDays(wkStart(new Date()), -7));
+    if (ymd(ws) === prev && db) {
+      settings = {...settings, lastReportWeek: prev};
+      await db.doc('settings/main').set(settings).catch(() => {});
+    } else if (ymd(ws) === prev) { settings.lastReportWeek = prev; }
+    renderBanner();
+  } catch (err) {
+    repMsg(err && err.code === 'declined' ? 'Download cancelled.' : err && err.code === 'host_unavailable' ? 'This app can\'t save files here — open it in a browser or on a computer.' : "Couldn't build the PDF. Try again.");
+  } finally { btn.textContent = 'Download PDF report'; btn.disabled = !weekList(viewWeek).length; }
+}
+$('#pdfBtn').addEventListener('click', makePdf);
+
+/* ---------- history ---------- */
+async function logReport(ws, list, total, by, order, method) {
+  const id = 'w' + ymd(ws), old = reports.find(r => r.id === id) || {}, {week, year} = isoWeek(ws);
+  const rec = {weekStart: ymd(ws), week, year, total: Math.round(total * 100) / 100, count: list.length,
+    byProject: order.map(p => ({project: p, total: Math.round(by[p] * 100) / 100})),
+    sentAt: Date.now(), firstSentAt: old.firstSentAt || Date.now(), method,
+    reimbursed: !!old.reimbursed, reimbursedOn: old.reimbursedOn || null};
+  if (db) await db.doc('reports/' + id).set(rec);
+  else { reports = reports.filter(r => r.id !== id).concat([{id, ...rec}]); renderHist(); }
+}
+function renderHist() {
+  const all = reports.slice().sort((a, b) => String(b.weekStart).localeCompare(String(a.weekStart)));
+  const wait = all.filter(r => !r.reimbursed), paid = all.filter(r => r.reimbursed);
+  const sum = a => a.reduce((s, r) => s + (Number(r.total) || 0), 0);
+  $('#sumWait').textContent = money(sum(wait)); $('#sumWaitN').textContent = `${wait.length} report${wait.length === 1 ? '' : 's'}`;
+  $('#sumPaid').textContent = money(sum(paid)); $('#sumPaidN').textContent = `${paid.length} report${paid.length === 1 ? '' : 's'}`;
+  const b = $('#histBadge'); b.hidden = !wait.length; b.textContent = wait.length;
+  document.querySelectorAll('.filters .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.f === histFilter));
+  const shown = histFilter === 'wait' ? wait : histFilter === 'paid' ? paid : all;
+  $('#histList').innerHTML = shown.length ? shown.map(r => {
+    const ws = parse(r.weekStart), we = addDays(ws, 6), sent = new Date(Number(r.sentAt) || 0);
+    const projs = (Array.isArray(r.byProject) ? r.byProject : []).map(p => `${esc(p.project)} ${esc(money(p.total))}`).join(' · ');
+    return `<li class="${r.reimbursed ? 'paid' : ''}">
+      <div><div class="wk">Week ${esc(r.week)}, ${esc(r.year)}</div>
+        <div class="m">${esc(short(ws))} – ${esc(short(we))} · ${esc(r.count)} receipt${r.count === 1 ? '' : 's'} · ${r.method === 'auto' ? 'emailed automatically' : 'sent'} ${esc(short(sent))}</div></div>
+      <div class="amt2 num">${esc(money(r.total))}</div>
+      ${projs ? `<div class="projs">${projs}</div>` : ''}
+      <div class="bar">
+        <label class="check"><input type="checkbox" data-id="${esc(r.id)}" ${r.reimbursed ? 'checked' : ''}>
+          <span>Reimbursement received${r.reimbursed && r.reimbursedOn ? ' ' + esc(short(parse(r.reimbursedOn))) : ''}</span></label>
+        <button class="link" type="button" data-act="open" data-ws="${esc(r.weekStart)}">View receipts</button>
+        <button class="link danger" type="button" data-act="rm" data-id="${esc(r.id)}">Remove</button>
+      </div></li>`; }).join('')
+    : `<li class="empty" style="display:block">${all.length ? 'Nothing here with this filter.' : 'No reports yet. Download a week\'s PDF and it will appear here.'}</li>`;
+}
+$('.filters').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { histFilter = c.dataset.f; renderHist(); } });
+$('#histList').addEventListener('change', async e => {
+  const cb = e.target.closest('input[type=checkbox]'); if (!cb) return;
+  const id = cb.dataset.id, on = cb.checked, patch = {reimbursed: on, reimbursedOn: on ? ymd(new Date()) : null};
+  try {
+    if (db) await db.doc('reports/' + id).update(patch);
+    else { reports = reports.map(r => r.id === id ? {...r, ...patch} : r); renderHist(); }
+    $('#histMsg').className = 'msg ok'; $('#histMsg').textContent = on ? 'Marked as reimbursed.' : 'Marked as waiting.';
+  } catch { cb.checked = !on; $('#histMsg').className = 'msg'; $('#histMsg').textContent = "Couldn't update. Try again."; }
+});
+let rmArmed = null, rmTimer = 0;
+$('#histList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'open') { viewWeek = parse(b.dataset.ws); location.hash = 'receipts'; render(); window.scrollTo(0, 0); return; }
+  const id = b.dataset.id;
+  if (rmArmed !== id) { rmArmed = id; b.textContent = 'Tap again to remove'; clearTimeout(rmTimer); rmTimer = setTimeout(() => { rmArmed = null; renderHist(); }, 3500); return; }
+  rmArmed = null; clearTimeout(rmTimer);
+  try { if (db) await db.doc('reports/' + id).delete(); else { reports = reports.filter(r => r.id !== id); renderHist(); } }
+  catch { $('#histMsg').className = 'msg'; $('#histMsg').textContent = "Couldn't remove it. Try again."; }
+});
+function route() {
+  const h = location.hash === '#history';
+  $('#viewHist').hidden = !h; $('#viewMain').hidden = h;
+  $('#tabHist').toggleAttribute('aria-current', h); $('#tabMain').toggleAttribute('aria-current', !h);
+  if (h) $('#tabHist').setAttribute('aria-current', 'page'); else $('#tabMain').setAttribute('aria-current', 'page');
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- settings ---------- */
+function fillSettings() {
+  if (document.activeElement !== $('#sName')) $('#sName').value = settings.name || '';
+  if (document.activeElement !== $('#sMail')) $('#sMail').value = settings.managerEmail || '';
+  $('#sAuto').checked = !!settings.autoEmail;
+  $('#autoNote').textContent = settings.lastAutoSent
+    ? `Last sent automatically: ${settings.lastAutoSent}. Runs around 7 AM Pacific every Monday.`
+    : "Last week's PDF is sent to your manager around 7 AM Pacific every Monday.";
+  $('#sPhotos').value =['0', '1', '4'].includes(String(settings.photoLayout)) ? String(settings.photoLayout) : '4';
+  if (!settings.managerEmail) $('#settingsBox').open = true;
+}
+$('#sSave').addEventListener('click', async () => {
+  const name = $('#sName').value.trim(), managerEmail = $('#sMail').value.trim();
+  if (managerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(managerEmail)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'That email address looks incomplete.'; return; }
+  const autoEmail = $('#sAuto').checked;
+  if (autoEmail && !managerEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Add your manager's email to turn on automatic sending."; return; }
+  settings = {...settings, name, managerEmail, photoLayout: $('#sPhotos').value, autoEmail};
+  try { if (db) await db.doc('settings/main').set(settings); $('#sMsg').className = 'msg ok'; $('#sMsg').textContent = 'Settings saved.'; render(); }
+  catch { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Couldn't save settings. Try again."; }
+});
+
+/* ---------- data ---------- */
+async function prune() {
+  if (pruned || !db) return; pruned = true;
+  for (const p of projects.filter(p => Date.now() - (p.lastUsed || 0) >= KEEP)) {
+    try { await db.doc('projects/' + p.id).delete(); } catch {}
+  }
+}
+/* ---------- on-device storage (used when hosted outside claude.ai, e.g. GitHub Pages) ---------- */
+async function makeLocal() {
+  const idb = await new Promise((ok, bad) => {
+    const r = indexedDB.open('work-receipts', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('docs'); r.result.createObjectStore('photos'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  });
+  const tx = (store, mode, fn) => new Promise((ok, bad) => {
+    const t = idb.transaction(store, mode), req = fn(t.objectStore(store));
+    t.oncomplete = () => ok(req && req.result); t.onerror = () => bad(t.error); t.onabort = () => bad(t.error);
+  });
+  const cache = new Map();
+  await new Promise((ok, bad) => {
+    const c = idb.transaction('docs').objectStore('docs').openCursor();
+    c.onsuccess = () => { const cur = c.result; if (cur) { cache.set(cur.key, cur.value); cur.continue(); } else ok(); };
+    c.onerror = () => bad(c.error);
+  });
+  const subs = new Set(), meta = {fromCache: false, hasPendingWrites: false};
+  const notify = () => subs.forEach(f => f());
+  const snap = p => { const v = cache.get(p); return {id: p.split('/').pop(), exists: v !== undefined, data: () => v, metadata: meta}; };
+  const watch = f => { subs.add(f); setTimeout(f, 0); return () => subs.delete(f); };
+  const newId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const docRef = p => ({
+    id: p.split('/').pop(), path: p,
+    get: async () => snap(p),
+    set: async d => { const v = JSON.parse(JSON.stringify(d)); await tx('docs', 'readwrite', s => s.put(v, p)); cache.set(p, v); notify(); },
+    update: async d => { const cur = cache.get(p); if (!cur) throw {code: 'invalid_argument'}; await docRef(p).set({...cur, ...d}); },
+    delete: async () => { await tx('docs', 'readwrite', s => s.delete(p)); cache.delete(p); notify(); },
+    onSnapshot: next => watch(() => next(snap(p)))
+  });
+  const query = (coll, ord, lim) => {
+    const run = () => {
+      const depth = coll.split('/').length + 1;
+      let docs = [...cache.keys()].filter(k => k.startsWith(coll + '/') && k.split('/').length === depth).sort().map(snap);
+      if (ord) docs.sort((a, b) => { const x = a.data()[ord[0]], y = b.data()[ord[0]]; const c = x < y ? -1 : x > y ? 1 : 0; return ord[1] === 'desc' ? -c : c; });
+      if (lim) docs = docs.slice(0, lim);
+      return {docs, size: docs.length, empty: !docs.length, metadata: meta, docChanges: () => []};
+    };
+    return {orderBy: (f, d = 'asc') => query(coll, [f, d], lim), limit: n => query(coll, ord, n),
+      get: async () => run(), onSnapshot: next => watch(() => next(run()))};
+  };
+  return {
+    db: {doc: docRef, collection: c => ({...query(c), path: c, doc: id => docRef(c + '/' + (id || newId()))})},
+    assets: {
+      upload: async blob => { const id = 'local-' + newId(); await tx('photos', 'readwrite', s => s.put(blob, id)); return {id}; },
+      delete: async id => { await tx('photos', 'readwrite', s => s.delete(id)); }
+    },
+    photo: id => tx('photos', 'readonly', s => s.get(id))
+  };
+}
+const plainDownloads = {save: async ({filename, data}) => {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return {status: 'saved'};
+}};
+async function goLocal() {
+  try {
+    local = await makeLocal();
+    db = local.db; assets = local.assets; dl = plainDownloads; onDevice = true;
+    document.documentElement.classList.add('on-device');
+    startData('Saved on this phone');
+  } catch { status("This browser can't store data — receipts won't be kept after you close the page."); dl = plainDownloads; }
+}
+
+async function connect() {
+  try {
+    [db, assets, dl] = await Promise.all([window.claude.use('db'), window.claude.use('assets'), window.claude.use('downloads')]);
+  } catch { db = null; }
+  if (!db) return goLocal();
+  startData('Saved');
+}
+function startData(label) {
+  status('Loading your receipts…');
+  let got = false;
+  const timer = setTimeout(() => { if (!got) status("Can't reach your saved receipts yet — still trying."); }, 10000);
+  const fail = () => { clearTimeout(timer); status('Lost connection to your saved receipts. Reload to reconnect.'); };
+  db.collection('receipts').orderBy('date', 'desc').limit(1000).onSnapshot(s => {
+    receipts = s.docs.map(d => ({id: d.id, ...d.data()}));
+    if (!s.metadata.fromCache) { got = true; clearTimeout(timer); status(`${label} · ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}`); }
+    render();
+  }, fail);
+  db.collection('projects').onSnapshot(s => {
+    projects = s.docs.map(d => ({id: d.id, ...d.data()}));
+    if (!s.metadata.fromCache) prune();
+    if (!editId && !$('#proj').value && recentProjects()[0]) $('#proj').value = recentProjects()[0].name;
+    renderChips();
+  }, fail);
+  db.collection('reports').onSnapshot(s => { reports = s.docs.map(d => ({id: d.id, ...d.data()})); renderHist(); }, fail);
+  db.doc('settings/main').onSnapshot(s => { settings = s.exists ? {...s.data()} : {}; fillSettings(); render(); }, fail);
+}
+
+resetForm(); render(); fillSettings(); renderHist(); route();
+let tries = 0;
+const boot = () => {
+  if (window.claude && window.claude.use) connect();
+  else if (++tries < 8) setTimeout(boot, 100);
+  else goLocal();
+};
+boot();
+}
+</script>
+</body>
+</html>

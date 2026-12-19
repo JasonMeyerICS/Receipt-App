@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Work Receipts</title>
+<meta name="theme-color" content="#c8371e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Receipts">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -91,6 +97,9 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .hist .check{margin:0;font-size:15px;align-items:center}
 .hist li.paid .wk::after{content:" ✓ Reimbursed";color:var(--ok);font-size:13px;font-weight:600}
 .on-device #autoWrap{display:none}
+.hdr-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+@media(max-width:600px){.hdr-r{align-items:flex-start}}
+@media(display-mode:standalone){.wrap{padding-top:max(14px,env(safe-area-inset-top))}}
 .check{display:flex;gap:12px;align-items:flex-start;margin:18px 0 0;cursor:pointer;font-size:15px}
 .check input{width:24px;height:24px;margin:1px 0 0;flex:none;accent-color:var(--acc)}
 .check small{color:var(--mute);font-size:13px}
@@ -107,7 +116,10 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
       <h1>Work receipts</h1>
       <p class="sub">Snap it, tag the project, send the week to your manager.</p>
     </div>
-    <div class="status" id="status">Connecting…</div>
+    <div class="hdr-r">
+      <button class="btn" id="installBtn" type="button" hidden>Install app</button>
+      <div class="status" id="status">Connecting…</div>
+    </div>
   </header>
 
   <nav class="tabs" aria-label="Sections">
@@ -735,8 +747,26 @@ async function goLocal() {
     db = local.db; assets = local.assets; dl = plainDownloads; onDevice = true;
     document.documentElement.classList.add('on-device');
     startData('Saved on this phone');
+    setupInstall();
   } catch { status("This browser can't store data — receipts won't be kept after you close the page."); dl = plainDownloads; }
 }
+
+/* ---------- installable app (only when hosted outside claude.ai) ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (onDevice) $('#installBtn').hidden = false; });
+window.addEventListener('appinstalled', () => { installEvt = null; $('#installBtn').hidden = true; });
+function setupInstall() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* ask the browser not to clear saved receipts when space runs low */
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (installEvt) $('#installBtn').hidden = false;
+}
+$('#installBtn').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch {}
+  installEvt = null; $('#installBtn').hidden = true;
+});
 
 async function connect() {
   try {

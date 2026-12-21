@@ -33,8 +33,15 @@ h2{font-size:22px;line-height:1.15;margin:0}
 @media(min-width:900px){.grid{grid-template-columns:minmax(0,410px) minmax(0,1fr)}}
 .slip{position:relative;background:var(--paper);padding:22px 20px 26px;margin-bottom:12px;box-shadow:0 1px 0 var(--line)}
 .slip::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;background:conic-gradient(from -45deg at 50% 100%,var(--paper) 90deg,transparent 0) 0 0/18px 9px repeat-x}
-.photo{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--line);background:var(--soft);cursor:pointer;overflow:hidden;color:var(--mute);text-align:center;font-weight:600}
-.photo:hover,.photo:focus-within{border-color:var(--acc)}
+.photo{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--line);background:var(--soft);overflow:hidden;color:var(--mute);text-align:center;font-weight:600;padding:0 12px}
+.photo:has(img){padding:0;border-style:solid}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.pick .btn{padding:10px 8px;font-size:15px;text-align:center}
+.pick svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.pick input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pick:focus-within label{outline:0}
+#photoIn:focus-visible+input+*,.pick input:focus-visible{outline:none}
+#photoClear{margin-top:4px}
 .photo img{width:100%;height:100%;object-fit:contain;background:#000}
 .photo svg{width:56px;height:56px;margin:0 auto 8px;display:block}
 .photo input{position:absolute;opacity:0;width:1px;height:1px}
@@ -154,10 +161,16 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
   <div class="grid">
     <form class="slip" id="form" novalidate action="javascript:void 0" onsubmit="return false">
       <h2 id="formTitle">New receipt</h2>
-      <label class="photo" id="photoBox" style="margin-top:14px">
+      <div class="photo" id="photoBox" style="margin-top:14px">
+        <span id="photoPh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M6 15h8l3-5h14l3 5h8v23H6z"/><circle cx="24" cy="26" r="7"/></svg>Add a photo of the receipt<br><small style="font-weight:400">Take a new one, or pick one already on your phone</small></span>
+      </div>
+      <div class="pick">
+        <label class="btn" for="photoIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label>
+        <label class="btn ghost" for="photoFile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Choose from phone</label>
         <input type="file" id="photoIn" accept="image/*" capture="environment">
-        <span id="photoPh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M6 15h8l3-5h14l3 5h8v23H6z"/><circle cx="24" cy="26" r="7"/></svg>Take or choose a photo<br><small style="font-weight:400">Tap to open the camera</small></span>
-      </label>
+        <input type="file" id="photoFile" accept="image/*">
+      </div>
+      <button class="link" id="photoClear" type="button" hidden>Remove photo</button>
       <div class="amtrow">
         <div><label class="f" for="amt">Amount</label><div class="amt"><span>$</span><input type="number" id="amt" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div></div>
         <div><label class="f" for="date">Date</label><input type="date" id="date"></div>
@@ -239,7 +252,7 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g
 
 let db = null, assets = null, dl = null;
 let receipts = [], projects = [], settings = {}, reports = [], histFilter = 'all';
-let editId = null, photo = null, saving = false, pruned = false, lastAdded = null;
+let editId = null, photo = null, photoRemoved = false, saving = false, pruned = false, lastAdded = null;
 let viewWeek = wkStart(new Date());
 const localPhotos = {};
 
@@ -269,7 +282,7 @@ const weekList = ws => { const a = ymd(ws), b = ymd(addDays(ws, 6)); return rece
 
 /* ---------- form ---------- */
 function resetForm() {
-  editId = null; photo = null;
+  editId = null; photo = null; photoRemoved = false;
   $('#form').reset();
   $('#date').value = ymd(new Date());
   $('#formTitle').textContent = 'New receipt';
@@ -285,6 +298,9 @@ function showPhoto(src) {
   const old = box.querySelector('img'); if (old) old.remove();
   if (src) { const i = new Image(); i.src = src; i.alt = 'Receipt photo'; box.appendChild(i); ph.hidden = true; }
   else ph.hidden = false;
+  $('#photoClear').hidden = !src;
+  document.querySelector('.pick label.btn:not(.ghost)').lastChild.textContent = src ? 'Retake' : 'Take photo';
+  document.querySelector('.pick label.ghost').lastChild.textContent = src ? 'Choose another' : 'Choose from phone';
 }
 async function shrink(file) {
   const url = URL.createObjectURL(file);
@@ -298,12 +314,19 @@ async function shrink(file) {
     return {blob, w, h, url: URL.createObjectURL(blob)};
   } finally { URL.revokeObjectURL(url); }
 }
-$('#photoIn').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return;
+/* Two ways in: the camera, or a picture already on the phone (gallery, Files, Downloads, Drive). */
+async function pickPhoto(e) {
+  const input = e.target, f = input.files && input.files[0];
+  input.value = '';                       /* so the same picture can be chosen again */
+  if (!f) return;
+  if (f.type && !f.type.startsWith('image/')) return formMsg('That file isn\'t a picture. Choose a photo or screenshot of the receipt.');
   formMsg('Preparing photo…', true);
-  try { photo = await shrink(f); showPhoto(photo.url); formMsg(''); }
-  catch { photo = null; formMsg("That photo couldn't be read. Try a JPEG or PNG."); }
-});
+  try { photo = await shrink(f); photoRemoved = false; showPhoto(photo.url); formMsg(''); }
+  catch { formMsg("That picture couldn't be opened. Try a JPEG, PNG or screenshot — or take a new photo."); }
+}
+$('#photoIn').addEventListener('change', pickPhoto);
+$('#photoFile').addEventListener('change', pickPhoto);
+$('#photoClear').addEventListener('click', () => { photo = null; photoRemoved = !!editId; showPhoto(''); formMsg(''); });
 function renderChips() {
   const rec = recentProjects(), cur = $('#proj').value.trim().toLowerCase();
   $('#chips').innerHTML = rec.slice(0, 12).map(p =>
@@ -331,6 +354,10 @@ $('#form').addEventListener('submit', async e => {
     const old = editId ? receipts.find(r => r.id === editId) : null;
     const id = editId || ('r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
     let photoId = old ? old.photoId || null : null, photoW = old ? old.photoW || 0 : 0, photoH = old ? old.photoH || 0 : 0;
+    if (!photo && photoRemoved && photoId) {
+      if (assets) assets.delete(photoId).catch(() => {});
+      photoId = null; photoW = 0; photoH = 0;
+    }
     if (photo) {
       if (assets) {
         const a = await assets.upload(photo.blob);
@@ -365,7 +392,7 @@ $('#form').addEventListener('submit', async e => {
 /* ---------- list ---------- */
 function startEdit(id) {
   const r = receipts.find(x => x.id === id); if (!r) return;
-  editId = id; photo = null;
+  editId = id; photo = null; photoRemoved = false;
   $('#amt').value = r.amount; $('#date').value = r.date; $('#desc').value = r.desc; $('#proj').value = r.project;
   showPhoto(imgSrc(r));
   $('#formTitle').textContent = 'Edit receipt';

@@ -152,7 +152,7 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
   </div>
 
   <div class="grid">
-    <form class="slip" id="form" novalidate>
+    <form class="slip" id="form" novalidate action="javascript:void 0" onsubmit="return false">
       <h2 id="formTitle">New receipt</h2>
       <label class="photo" id="photoBox" style="margin-top:14px">
         <input type="file" id="photoIn" accept="image/*" capture="environment">
@@ -217,7 +217,6 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -235,6 +234,7 @@ const KEEP = 30 * 864e5;
 /* ISO week number (weeks start Monday; week 1 holds the year's first Thursday) */
 const isoWeek = d => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = t.getFullYear(); const w1 = new Date(y, 0, 4); return {week: 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7), year: y}; };
 const weekName = ws => { const {week, year} = isoWeek(ws); return `Week ${week}, ${year}`; };
+const errText = e => { if (!e) return 'unknown error'; const t = [e.code, e.name, e.message].filter(x => x && typeof x === 'string'); return [...new Set(t)].join(': ').slice(0, 160) || String(e).slice(0, 160); };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'project';
 
 let db = null, assets = null, dl = null;
@@ -356,7 +356,9 @@ $('#form').addEventListener('submit', async e => {
     formMsg(wasEdit ? 'Receipt updated.' : `Saved ${money(amount)} to ${project}.`, true);
     render();
   } catch (err) {
-    formMsg(err && err.code === 'quota_exceeded' ? 'Storage is full — delete some old receipts first.' : "Couldn't save. Check your connection and try again.");
+    formMsg(err && err.code === 'quota_exceeded' ? 'Storage is full — delete some old receipts first.'
+      : err && err.name === 'QuotaExceededError' ? "Your phone's storage for this app is full — delete some old receipts first."
+      : "Couldn't save the receipt (" + errText(err) + "). Try again; if it keeps happening, send this message to whoever set up the app.");
   } finally { saving = false; $('#saveBtn').disabled = false; if (!editId) $('#saveBtn').textContent = 'Save receipt'; }
 });
 
@@ -462,6 +464,19 @@ $('#bannerBtn').addEventListener('click', () => {
 });
 
 /* ---------- PDF ---------- */
+/* The PDF library loads only when a PDF is made, so it never delays the rest of the app. */
+const PDF_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+let pdfLibLoading = null;
+function loadPdfLib() {
+  if (window.jspdf) return Promise.resolve(true);
+  if (!pdfLibLoading) pdfLibLoading = new Promise(ok => {
+    const s = document.createElement('script');
+    s.src = PDF_LIB; s.onload = () => ok(!!window.jspdf);
+    s.onerror = () => { pdfLibLoading = null; s.remove(); ok(false); };
+    document.head.appendChild(s);
+  });
+  return pdfLibLoading;
+}
 async function toDataUrl(blob) {
   return await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = bad; fr.readAsDataURL(blob); });
 }
@@ -473,7 +488,7 @@ async function makePdf() {
   const list = weekList(ws).slice().sort((a, b) => order.indexOf(a.project) - order.indexOf(b.project) || a.date.localeCompare(b.date));
   if (!list.length) return;
   const {week, year} = isoWeek(ws), title = `${weekName(ws)} – Expense receipts`;
-  if (!window.jspdf) return repMsg("The PDF tool didn't load. Reload the page and try again.");
+  if (!(await loadPdfLib())) return repMsg("The PDF tool couldn't load. Connect to the internet once and try again — after that it works offline.");
   const btn = $('#pdfBtn'); btn.disabled = true; btn.textContent = 'Building PDF…'; repMsg('');
   try {
     const doc = new window.jspdf.jsPDF({unit: 'pt', format: 'letter'});
@@ -588,7 +603,7 @@ async function makePdf() {
     } else if (ymd(ws) === prev) { settings.lastReportWeek = prev; }
     renderBanner();
   } catch (err) {
-    repMsg(err && err.code === 'declined' ? 'Download cancelled.' : err && err.code === 'host_unavailable' ? 'This app can\'t save files here — open it in a browser or on a computer.' : "Couldn't build the PDF. Try again.");
+    repMsg(err && err.code === 'declined' ? 'Download cancelled.' : err && err.code === 'host_unavailable' ? 'This app can\'t save files here — open it in a browser or on a computer.' : "Couldn't build the PDF (" + errText(err) + "). Try again.");
   } finally { btn.textContent = 'Download PDF report'; btn.disabled = !weekList(viewWeek).length; }
 }
 $('#pdfBtn').addEventListener('click', makePdf);

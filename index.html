@@ -104,6 +104,7 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .hist .check{margin:0;font-size:15px;align-items:center}
 .hist li.paid .wk::after{content:" ✓ Reimbursed";color:var(--ok);font-size:13px;font-weight:600}
 .on-device #autoWrap{display:none}
+#notifyWrap{display:none;border-top:1px dashed var(--line);margin-top:20px;padding-top:4px}.on-device #notifyWrap{display:block}
 #gasWrap{display:none;border-top:1px dashed var(--line);margin-top:20px;padding-top:4px}.on-device #gasWrap{display:block}
 .sh{font-size:17px;margin:14px 0 0}
 .keyrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -258,6 +259,15 @@ fieldset.cats legend{padding:0}
           <span><b>Email my manager automatically on Monday mornings</b><br>
           <small id="autoNote">Last week's PDF is sent to your manager around 7 AM Pacific every Monday.</small></span>
         </label>
+        <div id="notifyWrap">
+          <h3 class="sh">Reminder</h3>
+          <label class="check" for="sNotify">
+            <input type="checkbox" id="sNotify">
+            <span><b>Notify me on Monday mornings if receipts are waiting</b><br><small id="notifyNote">Pops up a notification when last week's receipts haven't been sent yet.</small></span>
+          </label>
+          <button class="btn ghost" id="notifyTest" type="button" style="margin-top:10px" hidden>Show a test notification</button>
+          <p class="msg" id="notifyMsg" aria-live="polite"></p>
+        </div>
         <div id="gasWrap">
           <h3 class="sh">Automatic sending</h3>
           <label class="check" for="sGasAuto">
@@ -845,6 +855,48 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
+/* ---------- Monday reminder notification (installed phone app) ---------- */
+const notifyMsg = (t, ok) => { const m = $('#notifyMsg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); };
+async function swReady() {
+  if (!('serviceWorker' in navigator)) return null;
+  try { return await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]); } catch { return null; }
+}
+async function enableReminder() {
+  if (!('Notification' in window)) throw new Error("This browser can't show notifications.");
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications are blocked for this app. Allow them in Android Settings → Apps → Receipts → Notifications, then try again.');
+  const reg = await swReady();
+  if (!reg) throw new Error('Install the app on your home screen first, then turn this on from the installed app.');
+  if (!('periodicSync' in reg)) throw new Error('Your phone only allows background reminders for the installed app in Chrome. Install it with Install app, then turn this on from there.');
+  try {
+    const st = await navigator.permissions.query({name: 'periodic-background-sync'});
+    if (st.state !== 'granted') throw 0;
+  } catch { throw new Error('Background checks aren\'t allowed yet. Open the installed app (not the Chrome tab) and turn this on there.'); }
+  await reg.periodicSync.register('receipts-monday', {minInterval: 12 * 60 * 60 * 1000});
+}
+async function saveNotify(on) {
+  settings = {...settings, notifyMonday: on};
+  if (db) await db.doc('settings/main').set(settings);
+  $('#notifyTest').hidden = !on;
+}
+$('#sNotify').addEventListener('change', async e => {
+  const on = e.target.checked; notifyMsg('');
+  try {
+    if (on) {
+      await enableReminder(); await saveNotify(true);
+      notifyMsg("Reminder on. Android checks in the background once or twice a day, so it shows up during Monday morning, not at an exact time.", true);
+    } else {
+      const reg = await swReady(); if (reg && reg.periodicSync) await reg.periodicSync.unregister('receipts-monday').catch(() => {});
+      await saveNotify(false); notifyMsg('Reminder off.', true);
+    }
+  } catch (err) { e.target.checked = !on; notifyMsg(errText(err)); }
+});
+$('#notifyTest').addEventListener('click', async () => {
+  const reg = await swReady();
+  if (!reg || !reg.active) return notifyMsg('The app is still getting ready. Try again in a moment.');
+  reg.active.postMessage('test-reminder'); notifyMsg('Test notification sent — check the top of your screen.', true);
+});
+
 /* ---------- settings ---------- */
 function newKey() { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('').replace(/(.{6})(?!$)/g, '$1-'); }
 $('#gasCopy').addEventListener('click', async () => {
@@ -872,6 +924,7 @@ function fillSettings() {
   if (document.activeElement !== $('#sGasUrl')) $('#sGasUrl').value = settings.gasUrl || '';
   if (document.activeElement !== $('#sGasKey')) $('#sGasKey').value = settings.gasKey || $('#sGasKey').value || newKey();
   $('#sGasAuto').checked = !!settings.gasAuto;
+  $('#sNotify').checked = !!settings.notifyMonday; $('#notifyTest').hidden = !settings.notifyMonday;
   $('#gasNote').textContent = (settings.lastAutoSent ? `Last sent automatically: ${settings.lastAutoSent}. ` : '') + "The first time you open the app each week (Monday or later), last week's PDF is emailed to your manager from your Gmail, with you CC'd if that's on.";
   $('#sAuto').checked = !!settings.autoEmail;
   $('#autoNote').textContent = settings.lastAutoSent

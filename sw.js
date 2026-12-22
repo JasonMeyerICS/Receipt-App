@@ -2,7 +2,7 @@
    The app page is fetched fresh when online (so updates show up), with the
    cached copy used offline. Icons, the PDF library and fonts are cached after
    first use. Bump VERSION when files here change. */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'receipts-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',

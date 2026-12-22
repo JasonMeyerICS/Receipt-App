@@ -45,7 +45,7 @@ h2{font-size:22px;line-height:1.15;margin:0}
 .photo img{width:100%;height:100%;object-fit:contain;background:#000}
 .photo svg{width:56px;height:56px;margin:0 auto 8px;display:block}
 .photo input{position:absolute;opacity:0;width:1px;height:1px}
-label.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+label.f,legend.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px!important}
 input[type=text],input[type=number],input[type=date],input[type=email],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:46px}
 input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,.photo:focus-within{outline:3px solid var(--acc);outline-offset:2px}
@@ -107,6 +107,14 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .hdr-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 @media(max-width:600px){.hdr-r{align-items:flex-start}}
 @media(display-mode:standalone){.wrap{padding-top:max(14px,env(safe-area-inset-top))}}
+fieldset.cats{border:0;margin:0;padding:0;min-width:0}
+fieldset.cats legend{padding:0}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 4px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-weight:600;font-size:15px;text-align:center}
+.seg input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
 .check{display:flex;gap:12px;align-items:flex-start;margin:18px 0 0;cursor:pointer;font-size:15px}
 .check input{width:24px;height:24px;margin:1px 0 0;flex:none;accent-color:var(--acc)}
 .check small{color:var(--mute);font-size:13px}
@@ -175,8 +183,19 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
         <div><label class="f" for="amt">Amount</label><div class="amt"><span>$</span><input type="number" id="amt" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div></div>
         <div><label class="f" for="date">Date</label><input type="date" id="date"></div>
       </div>
-      <label class="f" for="desc">What it was for</label>
-      <input type="text" id="desc" maxlength="140" placeholder="e.g. Lunch with client, parking, materials" autocomplete="off">
+      <fieldset class="cats">
+        <legend class="f">What it was for</legend>
+        <div class="seg" id="cats">
+          <label><input type="radio" name="cat" value="Parking"><span>Parking</span></label>
+          <label><input type="radio" name="cat" value="Tolls"><span>Tolls</span></label>
+          <label><input type="radio" name="cat" value="Tools"><span>Tools</span></label>
+          <label><input type="radio" name="cat" value="Other"><span>Other</span></label>
+        </div>
+        <div id="otherWrap" hidden>
+          <label class="f" for="desc">Describe it</label>
+          <input type="text" id="desc" maxlength="140" placeholder="e.g. Client lunch, materials, mileage" autocomplete="off">
+        </div>
+      </fieldset>
       <label class="f" for="proj">Bill to project</label>
       <input type="text" id="proj" list="projList" maxlength="80" placeholder="Type a project or pick one below" autocomplete="off">
       <datalist id="projList"></datalist>
@@ -210,7 +229,12 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
         <div class="set">
           <div><label class="f" for="sName">Your name (on the PDF)</label><input type="text" id="sName" maxlength="80" autocomplete="name"></div>
           <div><label class="f" for="sMail">Manager's email</label><input type="email" id="sMail" maxlength="120" autocomplete="off"></div>
+          <div><label class="f" for="sMe">Your email</label><input type="email" id="sMe" maxlength="120" autocomplete="email"></div>
         </div>
+        <label class="check" for="sCc">
+          <input type="checkbox" id="sCc">
+          <span><b>CC me when emailing my manager</b><br><small>Adds your email to the CC line so you keep a copy.</small></span>
+        </label>
         <label class="f" for="sPhotos">Receipt photos in the PDF</label>
         <select id="sPhotos">
           <option value="4">4 per page (quarter page each)</option>
@@ -284,6 +308,7 @@ const weekList = ws => { const a = ymd(ws), b = ymd(addDays(ws, 6)); return rece
 function resetForm() {
   editId = null; photo = null; photoRemoved = false;
   $('#form').reset();
+  $('#otherWrap').hidden = true;
   $('#date').value = ymd(new Date());
   $('#formTitle').textContent = 'New receipt';
   $('#saveBtn').textContent = 'Save receipt';
@@ -302,6 +327,19 @@ function showPhoto(src) {
   document.querySelector('.pick label.btn:not(.ghost)').lastChild.textContent = src ? 'Retake' : 'Take photo';
   document.querySelector('.pick label.ghost').lastChild.textContent = src ? 'Choose another' : 'Choose from phone';
 }
+const CATS = ['Parking', 'Tolls', 'Tools'];
+function setCat(desc) {
+  const d = String(desc || ''), hit = CATS.find(c => c.toLowerCase() === d.toLowerCase());
+  const v = hit || (d ? 'Other' : '');
+  document.querySelectorAll('input[name=cat]').forEach(i => { i.checked = i.value === v; });
+  $('#desc').value = hit ? '' : d;
+  $('#otherWrap').hidden = v !== 'Other';
+}
+$('#cats').addEventListener('change', () => {
+  const other = (document.querySelector('input[name=cat]:checked') || {}).value === 'Other';
+  $('#otherWrap').hidden = !other;
+  if (other) $('#desc').focus();
+});
 async function shrink(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -344,10 +382,12 @@ $('#cancelBtn').addEventListener('click', () => { resetForm(); formMsg(''); });
 $('#form').addEventListener('submit', async e => {
   e.preventDefault(); if (saving) return;
   const amount = Math.round(parseFloat($('#amt').value) * 100) / 100;
-  const desc = $('#desc').value.trim(), project = $('#proj').value.trim(), date = $('#date').value;
+  const cat = (document.querySelector('input[name=cat]:checked') || {}).value || '';
+  const desc = cat === 'Other' ? $('#desc').value.trim() : cat, project = $('#proj').value.trim(), date = $('#date').value;
   if (!(amount > 0)) return formMsg('Enter the amount.');
   if (!date) return formMsg('Pick the date on the receipt.');
-  if (!desc) return formMsg('Say what it was for.');
+  if (!cat) return formMsg('Choose what it was for.');
+  if (!desc) { $('#desc').focus(); return formMsg('Describe what it was for.'); }
   if (!project) return formMsg('Choose a project to bill it to.');
   saving = true; $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Saving…';
   try {
@@ -366,7 +406,7 @@ $('#form').addEventListener('submit', async e => {
       } else localPhotos[id] = photo.url;
       photoW = photo.w; photoH = photo.h;
     }
-    const rec = {amount, desc, project, date, photoId, photoW, photoH, createdAt: old ? old.createdAt : Date.now(), updatedAt: Date.now()};
+    const rec = {amount, desc, category: cat, project, date, photoId, photoW, photoH, createdAt: old ? old.createdAt : Date.now(), updatedAt: Date.now()};
     const proj = {name: project, lastUsed: Date.now()};
     if (db) {
       await db.collection('receipts').doc(id).set(rec);
@@ -393,7 +433,8 @@ $('#form').addEventListener('submit', async e => {
 function startEdit(id) {
   const r = receipts.find(x => x.id === id); if (!r) return;
   editId = id; photo = null; photoRemoved = false;
-  $('#amt').value = r.amount; $('#date').value = r.date; $('#desc').value = r.desc; $('#proj').value = r.project;
+  $('#amt').value = r.amount; $('#date').value = r.date; $('#proj').value = r.project;
+  setCat(r.desc);
   showPhoto(imgSrc(r));
   $('#formTitle').textContent = 'Edit receipt';
   $('#saveBtn').textContent = 'Save changes';
@@ -461,21 +502,23 @@ function mailText(ws, list, total) {
   const body = `Hi,\n\nAttached is my expense report for ${weekName(ws)}, the week of ${long(ws)} to ${long(we)}.\n\n${list.length} receipt${list.length === 1 ? '' : 's'}, total ${money(total)}:\n${lines}\n\nThanks,\n${settings.name || ''}`;
   return {subject, body};
 }
+const ccAddr = () => settings.ccMe && settings.myEmail ? String(settings.myEmail).trim() : '';
 function renderMail(ws, list, total) {
   const to = (settings.managerEmail || '').trim();
   const {subject, body} = mailText(ws, list, total);
   const a = $('#mailBtn');
-  a.href = 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  const cc = ccAddr();
+  a.href = 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?' + (cc ? 'cc=' + encodeURIComponent(cc) + '&' : '') + 'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   $('#mailNote').textContent = to && settings.autoEmail
     ? `Automatic Monday email is on — last week's report goes to ${to} each Monday morning. You can still send any week by hand.`
     : to
-    ? `Emails go to ${to}. Download the PDF first, then attach it to the email.`
+    ? `Emails go to ${to}${ccAddr() ? `, CC ${ccAddr()}` : ""}. Download the PDF first, then attach it to the email.`
     : "Add your manager's email under Report settings. Download the PDF first, then attach it to the email.";
 }
 $('#copyBtn').addEventListener('click', async () => {
   const list = weekList(viewWeek), total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
   const {subject, body} = mailText(viewWeek, list, total);
-  try { await navigator.clipboard.writeText(`To: ${settings.managerEmail || ''}\nSubject: ${subject}\n\n${body}`); repMsg('Email text copied.', true); }
+  try { await navigator.clipboard.writeText(`To: ${settings.managerEmail || ''}\n${ccAddr() ? 'Cc: ' + ccAddr() + '\n' : ''}Subject: ${subject}\n\n${body}`); repMsg('Email text copied.', true); }
   catch { repMsg("Couldn't copy here — use Email manager instead."); }
 });
 function renderBanner() {
@@ -702,6 +745,8 @@ window.addEventListener('hashchange', route);
 function fillSettings() {
   if (document.activeElement !== $('#sName')) $('#sName').value = settings.name || '';
   if (document.activeElement !== $('#sMail')) $('#sMail').value = settings.managerEmail || '';
+  if (document.activeElement !== $('#sMe')) $('#sMe').value = settings.myEmail || '';
+  $('#sCc').checked = !!settings.ccMe;
   $('#sAuto').checked = !!settings.autoEmail;
   $('#autoNote').textContent = settings.lastAutoSent
     ? `Last sent automatically: ${settings.lastAutoSent}. Runs around 7 AM Pacific every Monday.`
@@ -712,9 +757,12 @@ function fillSettings() {
 $('#sSave').addEventListener('click', async () => {
   const name = $('#sName').value.trim(), managerEmail = $('#sMail').value.trim();
   if (managerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(managerEmail)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'That email address looks incomplete.'; return; }
+  const myEmail = $('#sMe').value.trim(), ccMe = $('#sCc').checked;
+  if (myEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(myEmail)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Your email address looks incomplete.'; return; }
+  if (ccMe && !myEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Add your email to be CC\'d.'; return; }
   const autoEmail = $('#sAuto').checked;
   if (autoEmail && !managerEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Add your manager's email to turn on automatic sending."; return; }
-  settings = {...settings, name, managerEmail, photoLayout: $('#sPhotos').value, autoEmail};
+  settings = {...settings, name, managerEmail, myEmail, ccMe, photoLayout: $('#sPhotos').value, autoEmail};
   try { if (db) await db.doc('settings/main').set(settings); $('#sMsg').className = 'msg ok'; $('#sMsg').textContent = 'Settings saved.'; render(); }
   catch { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Couldn't save settings. Try again."; }
 });

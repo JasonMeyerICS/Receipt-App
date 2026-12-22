@@ -2,11 +2,12 @@
 
 A phone-friendly web app for tracking work receipts.
 
-- Take a photo of a receipt, enter the amount, what it was for, and the project to bill it to
+- Take a photo of a receipt (or choose one already on the phone), enter the amount, what it was for (Parking, Tolls, Tools or Other) and the project to bill it to
 - Projects you use are remembered for 30 days for quick one-tap selection
 - Weekly report named by ISO week number (e.g. `Week 48 2026 - Receipts.pdf`), grouped by project with subtotals
 - Receipt photos added at the end of the PDF, 4 per page (or 1 per page, or none)
-- "Email manager" opens a pre-filled email to attach the PDF to
+- "Email manager" opens a pre-filled email to attach the PDF to, with an option to CC yourself
+- Optional automatic sending: last week's PDF is emailed from your Gmail the first time you open the app each week. See [AUTO-SEND-SETUP.md](AUTO-SEND-SETUP.md)
 - History tab of every report sent, with a "Reimbursement received" checkbox
 
 ## Hosting on GitHub Pages

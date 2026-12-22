@@ -47,7 +47,7 @@ h2{font-size:22px;line-height:1.15;margin:0}
 .photo input{position:absolute;opacity:0;width:1px;height:1px}
 label.f,legend.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px!important}
-input[type=text],input[type=number],input[type=date],input[type=email],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:46px}
+input[type=text],input[type=number],input[type=date],input[type=email],input[type=url],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:46px}
 input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,.photo:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .amtrow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
 .amt{position:relative}.amt span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mute)}
@@ -104,6 +104,12 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .hist .check{margin:0;font-size:15px;align-items:center}
 .hist li.paid .wk::after{content:" ✓ Reimbursed";color:var(--ok);font-size:13px;font-weight:600}
 .on-device #autoWrap{display:none}
+#gasWrap{display:none;border-top:1px dashed var(--line);margin-top:20px;padding-top:4px}.on-device #gasWrap{display:block}
+.sh{font-size:17px;margin:14px 0 0}
+.keyrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.keyrow input{font-family:"IBM Plex Mono",monospace;font-size:14px}
+.banner.bad{background:var(--err);color:#fff}
+.banner a{color:inherit}
 .hdr-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 @media(max-width:600px){.hdr-r{align-items:flex-start}}
 @media(display-mode:standalone){.wrap{padding-top:max(14px,env(safe-area-inset-top))}}
@@ -161,6 +167,11 @@ fieldset.cats legend{padding:0}
   </section>
 
   <div id="viewMain">
+  <div class="banner on" id="autoBanner" role="status" hidden>
+    <p id="autoText"></p>
+    <button class="btn" id="autoRetry" type="button" hidden>Try again</button>
+    <button class="link" id="autoClose" type="button" style="color:inherit">Dismiss</button>
+  </div>
   <div class="banner" id="banner" role="status">
     <p id="bannerText"></p>
     <button class="btn" id="bannerBtn" type="button">Get last week's PDF</button>
@@ -217,6 +228,7 @@ fieldset.cats legend{padding:0}
       <ul class="byproj" id="byProj"></ul>
       <ul class="list" id="list"></ul>
       <div class="actions">
+        <button class="btn" id="sendBtn" type="button" hidden>Send to manager</button>
         <button class="btn" id="pdfBtn" type="button">Download PDF report</button>
         <a class="btn ghost" id="mailBtn" href="#" target="_blank" rel="noopener">Email manager</a>
         <button class="btn ghost" id="copyBtn" type="button">Copy email text</button>
@@ -246,6 +258,20 @@ fieldset.cats legend{padding:0}
           <span><b>Email my manager automatically on Monday mornings</b><br>
           <small id="autoNote">Last week's PDF is sent to your manager around 7 AM Pacific every Monday.</small></span>
         </label>
+        <div id="gasWrap">
+          <h3 class="sh">Automatic sending</h3>
+          <label class="check" for="sGasAuto">
+            <input type="checkbox" id="sGasAuto">
+            <span><b>Auto-send last week's report</b><br><small id="gasNote">The first time you open the app each week (Monday or later), last week's PDF is emailed to your manager from your Gmail, with you CC'd if that's on.</small></span>
+          </label>
+          <label class="f" for="sGasUrl">Google script address</label>
+          <input type="url" id="sGasUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+          <label class="f" for="sGasKey">Secret key</label>
+          <div class="keyrow"><input type="text" id="sGasKey" autocomplete="off" spellcheck="false"><button class="btn ghost" id="gasCopy" type="button">Copy</button></div>
+          <p class="hint">Paste this same key into the Google script. One-time setup: <a href="https://github.com/JasonMeyerICS/Receipt-App/blob/main/AUTO-SEND-SETUP.md" target="_blank" rel="noopener">setup guide</a>.</p>
+          <button class="btn ghost" id="gasTest" type="button" style="margin-top:10px">Send test email to me</button>
+          <p class="msg" id="gasMsg" aria-live="polite"></p>
+        </div>
         <button class="btn ghost" id="sSave" type="button" style="margin-top:14px">Save settings</button>
         <p class="msg" id="sMsg" aria-live="polite"></p>
       </details>
@@ -271,7 +297,7 @@ const KEEP = 30 * 864e5;
 /* ISO week number (weeks start Monday; week 1 holds the year's first Thursday) */
 const isoWeek = d => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = t.getFullYear(); const w1 = new Date(y, 0, 4); return {week: 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7), year: y}; };
 const weekName = ws => { const {week, year} = isoWeek(ws); return `Week ${week}, ${year}`; };
-const errText = e => { if (!e) return 'unknown error'; const t = [e.code, e.name, e.message].filter(x => x && typeof x === 'string'); return [...new Set(t)].join(': ').slice(0, 160) || String(e).slice(0, 160); };
+const errText = e => { if (!e) return 'unknown error'; const t = [e.code, e.name, e.message].filter(x => x && typeof x === 'string' && x !== 'Error'); return [...new Set(t)].join(': ').slice(0, 160) || String(e).slice(0, 160); };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'project';
 
 let db = null, assets = null, dl = null;
@@ -487,6 +513,8 @@ function render() {
     </li>`; }).join('') : '<li class="empty">No receipts this week yet.</li>';
   lastAdded = null;
   $('#pdfBtn').disabled = !list.length;
+  $('#sendBtn').hidden = !gasReady(); if (!sendBusy) $('#sendBtn').disabled = !list.length;
+  $('#pdfBtn').classList.toggle('ghost', gasReady());
   renderMail(ws, list, total);
   renderBanner();
 }
@@ -509,7 +537,9 @@ function renderMail(ws, list, total) {
   const a = $('#mailBtn');
   const cc = ccAddr();
   a.href = 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?' + (cc ? 'cc=' + encodeURIComponent(cc) + '&' : '') + 'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-  $('#mailNote').textContent = to && settings.autoEmail
+  $('#mailNote').textContent = gasReady()
+    ? `Send to manager emails the PDF straight to ${to}${ccAddr() ? `, CC ${ccAddr()}` : ''}.` + (settings.gasAuto ? " Last week's report also goes automatically when you first open the app each week." : '')
+    : to && settings.autoEmail
     ? `Automatic Monday email is on — last week's report goes to ${to} each Monday morning. You can still send any week by hand.`
     : to
     ? `Emails go to ${to}${ccAddr() ? `, CC ${ccAddr()}` : ""}. Download the PDF first, then attach it to the email.`
@@ -550,17 +580,16 @@ function loadPdfLib() {
 async function toDataUrl(blob) {
   return await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = bad; fr.readAsDataURL(blob); });
 }
-async function makePdf() {
-  const ws = viewWeek, we = addDays(ws, 6);
+async function buildPdf(ws, step = () => {}) {
+  const we = addDays(ws, 6);
   const by = {}; weekList(ws).forEach(r => { by[r.project] = (by[r.project] || 0) + Number(r.amount || 0); });
   const order = Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b));
   /* receipts grouped by project (largest project first), oldest first within each */
   const list = weekList(ws).slice().sort((a, b) => order.indexOf(a.project) - order.indexOf(b.project) || a.date.localeCompare(b.date));
-  if (!list.length) return;
+  if (!list.length) return null;
   const {week, year} = isoWeek(ws), title = `${weekName(ws)} – Expense receipts`;
-  if (!(await loadPdfLib())) return repMsg("The PDF tool couldn't load. Connect to the internet once and try again — after that it works offline.");
-  const btn = $('#pdfBtn'); btn.disabled = true; btn.textContent = 'Building PDF…'; repMsg('');
-  try {
+  if (!(await loadPdfLib())) throw new Error("The PDF tool couldn't load. Connect to the internet once and try again — after that it works offline.");
+  {
     const doc = new window.jspdf.jsPDF({unit: 'pt', format: 'letter'});
     const W = 612, H = 792, M = 50; let y = M;
     const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
@@ -618,7 +647,7 @@ async function makePdf() {
       for (let i = 0; i < list.length; i++) {
         const r = list[i];
         if (!r.photoId && !localPhotos[r.id]) { missing++; continue; }
-        btn.textContent = `Adding photo ${i + 1} of ${list.length}…`;
+        step(`Adding photo ${i + 1} of ${list.length}…`);
         let data;
         try { const blob = await photoBlob(r); if (!blob) throw 0; data = await toDataUrl(blob); } catch { missing++; continue; }
         let iw = r.photoW, ih = r.photoH;
@@ -662,20 +691,95 @@ async function makePdf() {
 
     const blob = doc.output('blob');
     const filename = `Week ${week} ${year} - Receipts.pdf`;
+    return {blob, filename, list, total, by, order, missing, layout};
+  }
+}
+async function markWeekSent(ws, extra = {}) {
+  const prev = ymd(addDays(wkStart(new Date()), -7));
+  if (ymd(ws) === prev) settings = {...settings, lastReportWeek: prev, ...extra};
+  else if (Object.keys(extra).length) settings = {...settings, ...extra};
+  else return;
+  if (db) await db.doc('settings/main').set(settings).catch(() => {});
+  renderBanner(); fillSettings();
+}
+const photoNote = out => out.layout === '0' ? ' (no photos, per your settings)' : out.missing ? ` (${out.missing} receipt${out.missing === 1 ? '' : 's'} without a photo)` : '';
+async function makePdf() {
+  const ws = viewWeek; if (!weekList(ws).length) return;
+  const btn = $('#pdfBtn'); btn.disabled = true; btn.textContent = 'Building PDF…'; repMsg('');
+  try {
+    const out = await buildPdf(ws, t => { btn.textContent = t; });
+    if (!out) return;
     if (!dl) { repMsg('Downloads are not available in this view. Open the app on claude.ai to save the PDF.'); return; }
-    await dl.save({filename, data: blob});
-    logReport(ws, list, total, by, order, 'download').catch(() => repMsg('PDF saved, but it could not be added to History.'));
-    repMsg(`PDF saved${layout === '0' ? ' (no photos, per your settings)' : missing ?` (${missing} receipt${missing === 1 ? '' : 's'} without a photo)` : ''}. Now tap Email manager and attach it.`, true);
-    const prev = ymd(addDays(wkStart(new Date()), -7));
-    if (ymd(ws) === prev && db) {
-      settings = {...settings, lastReportWeek: prev};
-      await db.doc('settings/main').set(settings).catch(() => {});
-    } else if (ymd(ws) === prev) { settings.lastReportWeek = prev; }
-    renderBanner();
+    await dl.save({filename: out.filename, data: out.blob});
+    logReport(ws, out.list, out.total, out.by, out.order, 'download').catch(() => repMsg('PDF saved, but it could not be added to History.'));
+    repMsg(`PDF saved${photoNote(out)}. ` + (gasReady() ? 'Tap Send to manager to email it, or attach it yourself.' : 'Now tap Email manager and attach it.'), true);
+    await markWeekSent(ws);
   } catch (err) {
     repMsg(err && err.code === 'declined' ? 'Download cancelled.' : err && err.code === 'host_unavailable' ? 'This app can\'t save files here — open it in a browser or on a computer.' : "Couldn't build the PDF (" + errText(err) + "). Try again.");
   } finally { btn.textContent = 'Download PDF report'; btn.disabled = !weekList(viewWeek).length; }
 }
+
+/* ---------- sending through the user's own Google script (phone version) ---------- */
+const GAS_RE = /^https:\/\/script\.google(usercontent)?\.com\/macros\/s\/[\w-]+\/exec$/;
+const gasReady = () => onDevice && GAS_RE.test(settings.gasUrl || '') && !!settings.gasKey && !!settings.managerEmail;
+const blobToBase64 = blob => new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = bad; fr.readAsDataURL(blob); });
+async function callScript(payload, url = settings.gasUrl, key = settings.gasKey) {
+  let res;
+  try {
+    res = await fetch(url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({key, ...payload})});
+  } catch { throw new Error("Couldn't reach your Google script. Check your connection and that the script is deployed for \"Anyone\"."); }
+  let j = null; try { j = await res.json(); } catch {}
+  if (!j) throw new Error(`Your Google script didn't answer properly (HTTP ${res.status}). Check the script address and that it's deployed as a Web app for "Anyone".`);
+  if (!j.ok) throw new Error(j.error || 'The Google script refused the email.');
+  return j;
+}
+async function sendWeek(ws, method, step = () => {}) {
+  const out = await buildPdf(ws, step);
+  if (!out) throw new Error('There are no receipts in that week.');
+  step('Sending email…');
+  const {subject, body} = mailText(ws, out.list, out.total);
+  await callScript({to: settings.managerEmail, cc: ccAddr(), subject, body, filename: out.filename, pdf: await blobToBase64(out.blob), name: settings.name || ''});
+  await logReport(ws, out.list, out.total, out.by, out.order, method);
+  return out;
+}
+let sendBusy = false;
+$('#sendBtn').addEventListener('click', async () => {
+  if (sendBusy || !gasReady()) return;
+  const ws = viewWeek, btn = $('#sendBtn'); sendBusy = true; btn.disabled = true; repMsg('');
+  try {
+    const out = await sendWeek(ws, 'email', t => { btn.textContent = t; });
+    repMsg(`Emailed ${weekName(ws)} (${money(out.total)}) to ${settings.managerEmail}${ccAddr() ? ', CC ' + ccAddr() : ''}${photoNote(out)}.`, true);
+    await markWeekSent(ws);
+  } catch (err) { repMsg("Couldn't send: " + errText(err)); }
+  finally { sendBusy = false; btn.textContent = 'Send to manager'; btn.disabled = !weekList(viewWeek).length; }
+});
+
+/* Auto-send: the first time the app is opened in a new week (Monday or later), email last week's report once. */
+let autoTried = false, autoRunning = false, loaded = {r: false, s: false, h: false};
+function showAuto(text, ok, retry) {
+  const b = $('#autoBanner'); b.hidden = false; b.classList.toggle('bad', !ok);
+  $('#autoText').textContent = text; $('#autoRetry').hidden = !retry;
+}
+async function maybeAutoSend(force) {
+  if (autoRunning || (!force && autoTried) || !gasReady() || !settings.gasAuto) return;
+  if (!(loaded.r && loaded.s && loaded.h)) return;
+  const prev = addDays(wkStart(new Date()), -7), key = ymd(prev);
+  if (!force && (settings.lastAutoWeek === key || reports.some(r => r.id === 'w' + key) || !weekList(prev).length)) { autoTried = true; return; }
+  if (navigator.onLine === false) { showAuto(`${weekName(prev)}'s report will be emailed automatically the next time you open the app with a connection.`, true, false); return; }
+  autoTried = true; autoRunning = true;
+  showAuto(`Emailing ${weekName(prev)}'s report to your manager…`, true, false);
+  try {
+    const out = await sendWeek(prev, 'auto');
+    const when = long(new Date());
+    await markWeekSent(prev, {lastAutoWeek: key, lastAutoSent: when});
+    showAuto(`${weekName(prev)}'s report (${out.list.length} receipt${out.list.length === 1 ? '' : 's'}, ${money(out.total)}) was emailed to ${settings.managerEmail} automatically.`, true, false);
+  } catch (err) {
+    showAuto(`Automatic email for ${weekName(prev)} didn't go through: ${errText(err)}`, false, true);
+  } finally { autoRunning = false; }
+}
+window.addEventListener('online', () => { if (!autoTried) maybeAutoSend(); });
+$('#autoRetry').addEventListener('click', () => maybeAutoSend(true));
+$('#autoClose').addEventListener('click', () => { $('#autoBanner').hidden = true; });
 $('#pdfBtn').addEventListener('click', makePdf);
 
 /* ---------- history ---------- */
@@ -702,7 +806,7 @@ function renderHist() {
     const projs = (Array.isArray(r.byProject) ? r.byProject : []).map(p => `${esc(p.project)} ${esc(money(p.total))}`).join(' · ');
     return `<li class="${r.reimbursed ? 'paid' : ''}">
       <div><div class="wk">Week ${esc(r.week)}, ${esc(r.year)}</div>
-        <div class="m">${esc(short(ws))} – ${esc(short(we))} · ${esc(r.count)} receipt${r.count === 1 ? '' : 's'} · ${r.method === 'auto' ? 'emailed automatically' : 'sent'} ${esc(short(sent))}</div></div>
+        <div class="m">${esc(short(ws))} – ${esc(short(we))} · ${esc(r.count)} receipt${r.count === 1 ? '' : 's'} · ${r.method === 'auto' ? 'emailed automatically' : r.method === 'email' ? 'emailed' : 'sent'} ${esc(short(sent))}</div></div>
       <div class="amt2 num">${esc(money(r.total))}</div>
       ${projs ? `<div class="projs">${projs}</div>` : ''}
       <div class="bar">
@@ -742,11 +846,33 @@ function route() {
 window.addEventListener('hashchange', route);
 
 /* ---------- settings ---------- */
+function newKey() { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('').replace(/(.{6})(?!$)/g, '$1-'); }
+$('#gasCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#sGasKey').value.trim()); $('#gasMsg').className = 'msg ok'; $('#gasMsg').textContent = 'Key copied.'; }
+  catch { $('#sGasKey').select(); $('#gasMsg').className = 'msg'; $('#gasMsg').textContent = 'Copy it by hand: the key is selected.'; }
+});
+$('#gasTest').addEventListener('click', async () => {
+  const url = $('#sGasUrl').value.trim(), key = $('#sGasKey').value.trim(), me = $('#sMe').value.trim();
+  const m = $('#gasMsg'); m.className = 'msg';
+  if (!GAS_RE.test(url)) return m.textContent = 'Paste the Google script address first (it ends in /exec).';
+  if (!key) return m.textContent = 'Add the secret key first.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) return m.textContent = 'Add your email above so the test goes to you.';
+  const b = $('#gasTest'); b.disabled = true; b.textContent = 'Sending…';
+  try {
+    await callScript({to: me, subject: 'Work Receipts – test email', body: 'This test was sent by your Work Receipts app through your Google script. Automatic sending is ready.', name: $('#sName').value.trim()}, url, key);
+    m.className = 'msg ok'; m.textContent = `Test email sent to ${me}. Check your inbox, then tap Save settings.`;
+  } catch (err) { m.textContent = errText(err); }
+  finally { b.disabled = false; b.textContent = 'Send test email to me'; }
+});
 function fillSettings() {
   if (document.activeElement !== $('#sName')) $('#sName').value = settings.name || '';
   if (document.activeElement !== $('#sMail')) $('#sMail').value = settings.managerEmail || '';
   if (document.activeElement !== $('#sMe')) $('#sMe').value = settings.myEmail || '';
   $('#sCc').checked = !!settings.ccMe;
+  if (document.activeElement !== $('#sGasUrl')) $('#sGasUrl').value = settings.gasUrl || '';
+  if (document.activeElement !== $('#sGasKey')) $('#sGasKey').value = settings.gasKey || $('#sGasKey').value || newKey();
+  $('#sGasAuto').checked = !!settings.gasAuto;
+  $('#gasNote').textContent = (settings.lastAutoSent ? `Last sent automatically: ${settings.lastAutoSent}. ` : '') + "The first time you open the app each week (Monday or later), last week's PDF is emailed to your manager from your Gmail, with you CC'd if that's on.";
   $('#sAuto').checked = !!settings.autoEmail;
   $('#autoNote').textContent = settings.lastAutoSent
     ? `Last sent automatically: ${settings.lastAutoSent}. Runs around 7 AM Pacific every Monday.`
@@ -760,10 +886,14 @@ $('#sSave').addEventListener('click', async () => {
   const myEmail = $('#sMe').value.trim(), ccMe = $('#sCc').checked;
   if (myEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(myEmail)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Your email address looks incomplete.'; return; }
   if (ccMe && !myEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Add your email to be CC\'d.'; return; }
+  const gasUrl = $('#sGasUrl').value.trim(), gasKey = $('#sGasKey').value.trim(), gasAuto = $('#sGasAuto').checked;
+  if (gasUrl && !GAS_RE.test(gasUrl)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'The Google script address should look like https://script.google.com/macros/s/…/exec'; return; }
+  if (gasAuto && (!gasUrl || !gasKey)) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Add the Google script address and secret key to turn on auto-send.'; return; }
+  if (gasAuto && !managerEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Add your manager's email to turn on auto-send."; return; }
   const autoEmail = $('#sAuto').checked;
   if (autoEmail && !managerEmail) { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Add your manager's email to turn on automatic sending."; return; }
-  settings = {...settings, name, managerEmail, myEmail, ccMe, photoLayout: $('#sPhotos').value, autoEmail};
-  try { if (db) await db.doc('settings/main').set(settings); $('#sMsg').className = 'msg ok'; $('#sMsg').textContent = 'Settings saved.'; render(); }
+  settings = {...settings, name, managerEmail, myEmail, ccMe, photoLayout: $('#sPhotos').value, autoEmail, gasUrl, gasKey, gasAuto};
+  try { if (db) await db.doc('settings/main').set(settings); $('#sMsg').className = 'msg ok'; $('#sMsg').textContent = 'Settings saved.'; render(); maybeAutoSend(); }
   catch { $('#sMsg').className = 'msg'; $('#sMsg').textContent = "Couldn't save settings. Try again."; }
 });
 
@@ -872,8 +1002,8 @@ function startData(label) {
   const fail = () => { clearTimeout(timer); status('Lost connection to your saved receipts. Reload to reconnect.'); };
   db.collection('receipts').orderBy('date', 'desc').limit(1000).onSnapshot(s => {
     receipts = s.docs.map(d => ({id: d.id, ...d.data()}));
-    if (!s.metadata.fromCache) { got = true; clearTimeout(timer); status(`${label} · ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}`); }
-    render();
+    if (!s.metadata.fromCache) { got = true; clearTimeout(timer); status(`${label} · ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}`); loaded.r = true; }
+    render(); maybeAutoSend();
   }, fail);
   db.collection('projects').onSnapshot(s => {
     projects = s.docs.map(d => ({id: d.id, ...d.data()}));
@@ -881,8 +1011,8 @@ function startData(label) {
     if (!editId && !$('#proj').value && recentProjects()[0]) $('#proj').value = recentProjects()[0].name;
     renderChips();
   }, fail);
-  db.collection('reports').onSnapshot(s => { reports = s.docs.map(d => ({id: d.id, ...d.data()})); renderHist(); }, fail);
-  db.doc('settings/main').onSnapshot(s => { settings = s.exists ? {...s.data()} : {}; fillSettings(); render(); }, fail);
+  db.collection('reports').onSnapshot(s => { reports = s.docs.map(d => ({id: d.id, ...d.data()})); if (!s.metadata.fromCache) loaded.h = true; renderHist(); maybeAutoSend(); }, fail);
+  db.doc('settings/main').onSnapshot(s => { settings = s.exists ? {...s.data()} : {}; if (!s.metadata.fromCache) loaded.s = true; fillSettings(); render(); maybeAutoSend(); }, fail);
 }
 
 resetForm(); render(); fillSettings(); renderHist(); route();

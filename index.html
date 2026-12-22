@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Work Receipts</title>
-<meta name="theme-color" content="#c8371e">
+<meta name="theme-color" content="#1f5fbf">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="Receipts">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,9 +16,9 @@
 /* VOICE: practical, calm work tool — quick to use one-handed on a phone
    IDEA: a till receipt — each entry and the capture form are torn thermal-paper slips
    PICTURE: the capture slip itself, with a large photo box at its top
-   COLOUR and TYPE: stone ground, paper white, black ink, brick accent; Schibsted Grotesk, Plex Mono for amounts
+   COLOUR and TYPE: stone ground, paper white, black ink, blue accent; Schibsted Grotesk, Plex Mono for amounts
    LAYOUT: one column on phones; capture slip beside the week's report above 900px */
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--paper:light-dark(#ffffff,#24211e);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#655f57,#a9a196);--line:light-dark(#d9d4cc,#3b3631);--soft:light-dark(#f3f0eb,#1d1a17);--acc:#c8371e;--accH:#a92c16;--ok:light-dark(#1f6b3a,#7fd39b)}
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--paper:light-dark(#ffffff,#24211e);--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#655f57,#a9a196);--line:light-dark(#d9d4cc,#3b3631);--soft:light-dark(#f3f0eb,#1d1a17);--acc:#1f5fbf;--accH:#184b98;--err:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1f6b3a,#7fd39b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -60,7 +60,7 @@ input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,.
 .btn:hover{background:var(--accH)}.btn:disabled{opacity:.55;cursor:default}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.ghost:hover{background:var(--soft)}
 .btn.wide{width:100%;margin-top:20px;font-size:17px}
-.msg{min-height:22px;font-size:14px;margin:10px 0 0;color:var(--acc)}.msg.ok{color:var(--ok)}
+.msg{min-height:22px;font-size:14px;margin:10px 0 0;color:var(--err)}.msg.ok{color:var(--ok)}
 .panel{background:var(--paper);padding:20px;box-shadow:0 1px 0 var(--line)}
 .weeknav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .weeknav .btn{padding:8px 14px}
@@ -77,7 +77,7 @@ input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,.
 .row .r{text-align:right}
 .row .acts{display:flex;gap:4px;justify-content:flex-end;margin-top:2px}
 .link{font:inherit;font-size:13px;background:none;border:0;color:var(--mute);text-decoration:underline;padding:6px 4px;min-height:32px;cursor:pointer}
-.link.danger{color:var(--acc)}
+.link.danger{color:var(--err)}
 .empty{color:var(--mute);padding:28px 0;text-align:center}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .banner{display:none;background:var(--ink);color:var(--paper);padding:14px 18px;margin-bottom:20px;align-items:center;gap:12px 18px;flex-wrap:wrap}
@@ -522,7 +522,7 @@ async function makePdf() {
     const W = 612, H = 792, M = 50; let y = M;
     const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
     const need = h => { if (y + h > H - M) { doc.addPage(); y = M; return true; } return false; };
-    doc.setFillColor(200, 55, 30); doc.rect(0, 0, W, 8, 'F');
+    doc.setFillColor(31, 95, 191); doc.rect(0, 0, W, 8, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(20, 18, 16);
     doc.setProperties({title});
     doc.text(title, M, y + 10); y += 34;

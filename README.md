@@ -22,7 +22,7 @@ The whole app is the single file `index.html`. To host it:
 The app is an installable web app (PWA): it gets its own icon, opens full-screen without the browser bar, and works offline.
 
 1. On your phone, open `https://jasonmeyerics.github.io/Receipt-App/` in **Chrome**.
-2. Tap the red **Install app** button at the top of the page, or Chrome's **⋮ → Install app** (some phones say **Add to Home screen**).
+2. Tap the blue **Install app** button at the top of the page, or Chrome's **⋮ → Install app** (some phones say **Add to Home screen**).
 3. Open **Receipts** from your home screen or app drawer. Long-press the icon for a **History** shortcut.
 
 Files: `manifest.webmanifest` (name, icons, colours), `sw.js` (offline support — bump `VERSION` in it when you change files), `icons/`.

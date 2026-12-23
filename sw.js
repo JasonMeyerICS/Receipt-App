@@ -2,7 +2,7 @@
    The app page is fetched fresh when online (so updates show up), with the
    cached copy used offline. Icons, the PDF library and fonts are cached after
    first use. Bump VERSION when files here change. */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = 'receipts-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
@@ -60,10 +60,13 @@ self.addEventListener('fetch', e => {
   })());
 });
 
-/* ---------- Monday reminder ----------
+/* ---------- Sunday-evening reminder ----------
    Android runs 'periodicsync' for the installed app about once or twice a day.
-   From Monday 6 AM on, if last week has receipts that were never sent, show
-   one notification for that week. Data is read from the app's own storage. */
+   From Sunday 5 PM, if the week that's ending has receipts that haven't been
+   sent, show one notification for that week. If no check happened on Sunday
+   evening, the reminder for that week comes at the next check instead.
+   Data is read from the app's own storage. (The setting is still stored as
+   'notifyMonday' so phones that already turned it on keep it.) */
 const DB_NAME = 'work-receipts';
 const pad2 = n => String(n).padStart(2, '0');
 const ymdOf = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
@@ -94,16 +97,17 @@ async function waitingReport(now = new Date()) {
   try {
     const docs = await readAll(idb), s = docs.get('settings/main') || {};
     if (!s.notifyMonday) return null;
-    const thisMon = mondayOf(now), start = new Date(thisMon); start.setHours(6, 0, 0, 0);
-    if (now < start) return null;                                  /* before Monday 6 AM */
-    const prev = new Date(thisMon); prev.setDate(prev.getDate() - 7);
-    const a = ymdOf(prev), endD = new Date(prev); endD.setDate(endD.getDate() + 6); const b = ymdOf(endD);
+    const thisMon = mondayOf(now), sunEve = new Date(thisMon);
+    sunEve.setDate(sunEve.getDate() + 6); sunEve.setHours(17, 0, 0, 0);
+    const ending = now >= sunEve;                                  /* Sunday 5 PM or later */
+    const wk = new Date(thisMon); if (!ending) wk.setDate(wk.getDate() - 7);   /* else catch up on last week */
+    const a = ymdOf(wk), endD = new Date(wk); endD.setDate(endD.getDate() + 6); const b = ymdOf(endD);
     if (s.lastReportWeek === a || docs.has('reports/w' + a)) return null;   /* already sent */
     if ((docs.get('meta/notify') || {}).week === a) return null;          /* already reminded */
     let n = 0, total = 0;
     for (const [k, v] of docs) if (k.startsWith('receipts/') && v && v.date >= a && v.date <= b) { n++; total += Number(v.amount) || 0; }
     if (!n) return null;
-    return {idb, week: a, label: 'Week ' + isoWeekNo(prev), n, total, auto: !!(s.gasAuto && s.gasUrl && s.gasKey && s.managerEmail)};
+    return {idb, week: a, label: 'Week ' + isoWeekNo(wk), ending, n, total, auto: !!(s.gasAuto && s.gasUrl && s.gasKey && s.managerEmail)};
   } catch (e) { idb.close(); throw e; }
 }
 async function remindIfWaiting() {
@@ -112,7 +116,9 @@ async function remindIfWaiting() {
   try {
     const money = '$' + w.total.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     await self.registration.showNotification('Receipts waiting to send', {
-      body: `${w.label}: ${w.n} receipt${w.n === 1 ? '' : 's'}, ${money} not sent yet. ` + (w.auto ? 'Open the app to email it automatically.' : 'Tap to send your report.'),
+      body: `${w.label}: ${w.n} receipt${w.n === 1 ? '' : 's'}, ${money} not sent yet. ` + (w.ending
+        ? (w.auto ? "It'll be emailed automatically when you open the app tomorrow, or tap to send it now." : 'Tap to send it before the new week starts.')
+        : (w.auto ? 'Open the app to email it automatically.' : 'Tap to send your report.')),
       icon: 'icons/icon-192.png', badge: 'icons/favicon-48.png', tag: 'receipts-weekly', data: {url: './'}
     });
     await putDoc(w.idb, 'meta/notify', {week: w.week, at: Date.now()});
@@ -122,7 +128,7 @@ self.addEventListener('periodicsync', e => { if (e.tag === 'receipts-monday') e.
 self.addEventListener('message', e => {
   if (e.data === 'check-reminder') e.waitUntil(remindIfWaiting());
   if (e.data === 'test-reminder') e.waitUntil(self.registration.showNotification('Receipts reminder is on', {
-    body: "You'll get a notice like this on Monday mornings when last week's receipts haven't been sent.",
+    body: "You'll get a notice like this on Sunday evenings when the week's receipts haven't been sent.",
     icon: 'icons/icon-192.png', badge: 'icons/favicon-48.png', tag: 'receipts-test', data: {url: './'}
   }));
 });

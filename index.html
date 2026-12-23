@@ -263,7 +263,7 @@ fieldset.cats legend{padding:0}
           <h3 class="sh">Reminder</h3>
           <label class="check" for="sNotify">
             <input type="checkbox" id="sNotify">
-            <span><b>Notify me on Monday mornings if receipts are waiting</b><br><small id="notifyNote">Pops up a notification when last week's receipts haven't been sent yet.</small></span>
+            <span><b>Notify me on Sunday evenings if receipts are waiting</b><br><small id="notifyNote">Pops up a notification when the week's receipts haven't been sent yet.</small></span>
           </label>
           <button class="btn ghost" id="notifyTest" type="button" style="margin-top:10px" hidden>Show a test notification</button>
           <p class="msg" id="notifyMsg" aria-live="polite"></p>
@@ -855,7 +855,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-/* ---------- Monday reminder notification (installed phone app) ---------- */
+/* ---------- Sunday-evening reminder notification (installed phone app) ---------- */
 const notifyMsg = (t, ok) => { const m = $('#notifyMsg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); };
 async function swReady() {
   if (!('serviceWorker' in navigator)) return null;
@@ -884,7 +884,7 @@ $('#sNotify').addEventListener('change', async e => {
   try {
     if (on) {
       await enableReminder(); await saveNotify(true);
-      notifyMsg("Reminder on. Android checks in the background once or twice a day, so it shows up during Monday morning, not at an exact time.", true);
+      notifyMsg("Reminder on. Android checks in the background once or twice a day, so it shows up on Sunday evening, not at an exact time.", true);
     } else {
       const reg = await swReady(); if (reg && reg.periodicSync) await reg.periodicSync.unregister('receipts-monday').catch(() => {});
       await saveNotify(false); notifyMsg('Reminder off.', true);

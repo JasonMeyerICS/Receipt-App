@@ -7,7 +7,7 @@ A phone-friendly web app for tracking work receipts.
 - Weekly report named by ISO week number (e.g. `Week 48 2026 - Receipts.pdf`), grouped by project with subtotals
 - Receipt photos added at the end of the PDF, 4 per page (or 1 per page, or none)
 - "Email manager" opens a pre-filled email to attach the PDF to, with an option to CC yourself
-- Optional Monday-morning notification when last week's receipts haven't been sent (installed app on Android)
+- Optional Sunday-evening notification when the week's receipts haven't been sent (installed app on Android)
 - Optional automatic sending: last week's PDF is emailed from your Gmail the first time you open the app each week. See [AUTO-SEND-SETUP.md](AUTO-SEND-SETUP.md)
 - History tab of every report sent, with a "Reimbursement received" checkbox
 
